@@ -6,8 +6,9 @@
      generated project has no shared scheme committed, so the scheme
      lives here. DO NOT DELETE this file: the unsigned Release device
      build resolves its scheme from here. Modelled on the standalone
-     app's HAoStudio.xcscheme; BuildAction has only the app target,
-     TestAction has no testables (no test target in this repo). -->
+     app's HAoStudio.xcscheme; BuildAction has the app target (all
+     actions) plus the HAoMovieTests target (testing only), TestAction
+     runs the HAoMovieTests testable. -->
 <Scheme
    LastUpgradeVersion = "2720"
    version = "1.7">
@@ -30,6 +31,20 @@
                ReferencedContainer = "container:HAoMovie.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "NO"
+            buildForProfiling = "NO"
+            buildForArchiving = "NO"
+            buildForAnalyzing = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "7B0000110000000000000011"
+               BuildableName = "HAoMovieTests.xctest"
+               BlueprintName = "HAoMovieTests"
+               ReferencedContainer = "container:HAoMovie.xcodeproj">
+            </BuildableReference>
+         </BuildActionEntry>
       </BuildActionEntries>
    </BuildAction>
    <TestAction
@@ -38,6 +53,18 @@
       selectedLauncherIdentifier = "Xcode.DebuggerFoundation.Launcher.LLDB"
       shouldUseLaunchSchemeArgsEnv = "YES"
       codeCoverageEnabled = "NO">
+      <Testables>
+         <TestableReference
+            skipped = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "7B0000110000000000000011"
+               BuildableName = "HAoMovieTests.xctest"
+               BlueprintName = "HAoMovieTests"
+               ReferencedContainer = "container:HAoMovie.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
+      </Testables>
    </TestAction>
    <LaunchAction
       buildConfiguration = "Debug"

@@ -36,6 +36,23 @@ workflows:
               -destination 'generic/platform=iOS Simulator' \
               CODE_SIGNING_ALLOWED=NO \
               build
+    - script@1:
+        title: Run unit tests (HAoMovieTests)
+        inputs:
+        - content: |-
+            #!/usr/bin/env bash
+            set -e
+            # Smoke tests for the main chains (search/subscription/playback/
+            # download). Same -scheme/-derivedDataPath shape as the build
+            # step above; TEST_HOST points at the app executable.
+            xcodebuild -project HAoMovie.xcodeproj \
+              -scheme HAoMovie \
+              -configuration Debug \
+              -sdk iphonesimulator \
+              -derivedDataPath build \
+              -destination 'generic/platform=iOS Simulator' \
+              CODE_SIGNING_ALLOWED=NO \
+              test
   ipa:
     meta:
       bitrise.io:

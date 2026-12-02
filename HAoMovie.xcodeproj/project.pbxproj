@@ -491,6 +491,19 @@
 		};
 		60EC8D72AACA7D0B13237AE6 = {isa = PBXBuildFile; fileRef = F0A91D7F2761031F796F562D; };
 		7B0000010000000000000001 = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = HAoMovie.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		F31E941446D87E8A0B39C400 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadTransferTests.swift; sourceTree = "<group>"; };
+		FDDB586B18EB1A4604C88816 = {isa = PBXBuildFile; fileRef = F31E941446D87E8A0B39C400; };
+		0683C1127E13D8FF29415C85 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackHistoryTests.swift; sourceTree = "<group>"; };
+		10D05FE8B7061ABFB82B6D4F = {isa = PBXBuildFile; fileRef = 0683C1127E13D8FF29415C85; };
+		33775432BB8244DD7E55D39B = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RetryLadderTests.swift; sourceTree = "<group>"; };
+		FBD5706B333CE8C786C9676C = {isa = PBXBuildFile; fileRef = 33775432BB8244DD7E55D39B; };
+		5F70B3D1D014DF1AE7751B28 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchCacheTests.swift; sourceTree = "<group>"; };
+		4B25B9E9D841C7A3E0421718 = {isa = PBXBuildFile; fileRef = 5F70B3D1D014DF1AE7751B28; };
+		C4595908D81FE654E2159FA2 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SourceHealthTests.swift; sourceTree = "<group>"; };
+		DBAD540FB740FB1065B71B6A = {isa = PBXBuildFile; fileRef = C4595908D81FE654E2159FA2; };
+		D275817828A53F6033814C54 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubscriptionTests.swift; sourceTree = "<group>"; };
+		95869DCCA40D8F47FED68F14 = {isa = PBXBuildFile; fileRef = D275817828A53F6033814C54; };
+		7B0000100000000000000010 = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = HAoMovieTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		D1D0524B025E57AFFF263442 = {
 			isa = PBXGroup;
 			children = (
@@ -782,8 +795,31 @@
 			path = Sources/HAoMovie;
 			sourceTree = "<group>";
 		};
-		7B0000030000000000000003 = {isa = PBXGroup; children = (7B0000040000000000000004, 7B0000020000000000000002,); sourceTree = "<group>"; };
-		7B0000020000000000000002 = {isa = PBXGroup; children = (7B0000010000000000000001,); name = Products; sourceTree = "<group>"; };
+		7B00001B000000000000001B = {
+			isa = PBXGroup;
+			children = (
+				F31E941446D87E8A0B39C400,
+				0683C1127E13D8FF29415C85,
+				33775432BB8244DD7E55D39B,
+				5F70B3D1D014DF1AE7751B28,
+				C4595908D81FE654E2159FA2,
+				D275817828A53F6033814C54,
+			);
+			name = HAoMovieTests;
+			path = HAoMovieTests;
+			sourceTree = "<group>";
+		};
+		7B00001A000000000000001A = {
+			isa = PBXGroup;
+			children = (
+				7B00001B000000000000001B,
+			);
+			name = Tests;
+			path = Tests;
+			sourceTree = "<group>";
+		};
+		7B0000030000000000000003 = {isa = PBXGroup; children = (7B0000040000000000000004, 7B00001A000000000000001A, 7B0000020000000000000002,); sourceTree = "<group>"; };
+		7B0000020000000000000002 = {isa = PBXGroup; children = (7B0000010000000000000001, 7B0000100000000000000010,); name = Products; sourceTree = "<group>"; };
 		7B0000050000000000000005 = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -1059,6 +1095,33 @@
 );
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		7B0000120000000000000012 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				FDDB586B18EB1A4604C88816,
+				10D05FE8B7061ABFB82B6D4F,
+				FBD5706B333CE8C786C9676C,
+				4B25B9E9D841C7A3E0421718,
+				DBAD540FB740FB1065B71B6A,
+				95869DCCA40D8F47FED68F14,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7B0000130000000000000013 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7B0000140000000000000014 = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		7B0000080000000000000008 = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 7B00000F000000000000000F;
@@ -1092,6 +1155,26 @@
 			isa = PBXBuildFile;
 			productRef = 42328BE8602609402330CA06;
 		};
+		7B0000110000000000000011 = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 7B0000190000000000000019;
+			buildPhases = (
+				7B0000120000000000000012,
+				7B0000130000000000000013,
+				7B0000140000000000000014,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				7B0000150000000000000015,
+			);
+			name = HAoMovieTests;
+			productName = HAoMovieTests;
+			productReference = 7B0000100000000000000010;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		7B0000150000000000000015 = {isa = PBXTargetDependency; target = 7B0000080000000000000008; targetProxy = 7B0000160000000000000016; };
+		7B0000160000000000000016 = {isa = PBXContainerItemProxy; containerPortal = 7B0000090000000000000009; proxyType = 1; remoteGlobalIDString = 7B0000080000000000000008; remoteInfo = HAoMovie; };
 		7B0000090000000000000009 = {
 			isa = PBXProject;
 			attributes = {
@@ -1099,6 +1182,9 @@
 				LastUpgradeCheck = 2600;
 				TargetAttributes = {
 					7B0000080000000000000008 = {
+						CreatedOnToolsVersion = 26.0;
+					};
+					7B0000110000000000000011 = {
 						CreatedOnToolsVersion = 26.0;
 					};
 				};
@@ -1123,6 +1209,7 @@
 			projectRoot = "";
 			targets = (
 				7B0000080000000000000008,
+				7B0000110000000000000011,
 			);
 		};
 		7B00000A000000000000000A = {
@@ -1309,6 +1396,59 @@
 			};
 			name = Release;
 		};
+		7B0000170000000000000017 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 11;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.haostudio.movie.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMBED_LIBRARIES_WITH_INSTALL = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/HAoMovie.app/HAoMovie";
+			};
+			name = Debug;
+		};
+		7B0000180000000000000018 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 11;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.haostudio.movie.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMBED_LIBRARIES_WITH_INSTALL = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/HAoMovie.app/HAoMovie";
+			};
+			name = Release;
+		};
 		7B00000E000000000000000E = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
@@ -1323,6 +1463,15 @@
 			buildConfigurations = (
 				7B00000C000000000000000C,
 				7B00000D000000000000000D,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		7B0000190000000000000019 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				7B0000170000000000000017,
+				7B0000180000000000000018,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
