@@ -196,17 +196,17 @@ struct TMDBSearchView: View {
 }
 
 /// Wraps chips onto as many lines as needed.
-private struct FlowLayout: Layout {
+private struct FlowLayout: SwiftUI.Layout {
     var spacing: CGFloat = 8
 
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: SwiftUI.Layout.Subviews, cache: inout ()) -> CGSize {
         let rows = arrange(proposal: proposal, subviews: subviews)
         let width = proposal.width ?? rows.map(\.width).max() ?? 0
         let height = rows.map(\.height).reduce(0, +) + spacing * CGFloat(max(rows.count - 1, 0))
         return CGSize(width: width, height: height)
     }
 
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: SwiftUI.Layout.Subviews, cache: inout ()) {
         let rows = arrange(proposal: proposal, subviews: subviews)
         var y = bounds.minY
         var index = 0
@@ -228,7 +228,7 @@ private struct FlowLayout: Layout {
         var spacing: CGFloat
     }
 
-    private func arrange(proposal: ProposedViewSize, subviews: Subviews) -> [Row] {
+    private func arrange(proposal: ProposedViewSize, subviews: SwiftUI.Layout.Subviews) -> [Row] {
         let maxWidth = proposal.width ?? .infinity
         var rows: [Row] = [Row(spacing: spacing)]
         for subview in subviews {

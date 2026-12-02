@@ -11,7 +11,7 @@ struct TMDBDetailView: View {
     /// Season to open for TV (from a match); nil loads the default season.
     let initialSeason: Int?
 
-    @EnvironmentObject private var store: AppStore
+    @Environment(Store.self) private var store
     @State private var details: TMDBDetails?
     @State private var sources: [TMDBSourcesEntry] = []
     @State private var loadError: TMDBClientError?
