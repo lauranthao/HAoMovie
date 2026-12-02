@@ -169,6 +169,21 @@ public struct SourceSpeedTest: Sendable {
 
     public func record(for address: String) -> Record? { records[address] }
 
+    /// Display order for the subscription list: fastest tested first (lowest
+    /// latency), untested last in their own order. The stored order is never
+    /// touched — it is the search order ("排列订阅" owns it) — so this sort is
+    /// display-only, exactly as the plan requires. Pure: no state is read.
+    nonisolated static func displayOrder(_ entries: [SubscriptionEntry], latency: (SubscriptionEntry) -> TimeInterval?) -> [SubscriptionEntry] {
+        entries.sorted { a, b in
+            switch (latency(a), latency(b)) {
+            case let (x?, y?): return x < y
+            case (_?, nil): return true
+            case (nil, _?): return false
+            case (nil, nil): return false
+            }
+        }
+    }
+
     /// Starts a probe of one subscription, cancelling any probe in flight: only one runs.
     public func test(_ entry: SubscriptionEntry, sites: [Site], probe: SourceSpeedTest = SourceSpeedTest()) {
         cancel()

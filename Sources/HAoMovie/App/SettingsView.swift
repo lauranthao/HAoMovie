@@ -289,6 +289,13 @@ struct FormSettingsView: View {
         return "\(speed) · \(time)"
     }
 
+    /// Subscriptions for display, fastest tested first — display-only: the
+    /// stored order (and the search order) is untouched. Untested stay last,
+    /// in their own order. Before any test, this is the stored order.
+    private var sortedSubscriptions: [SubscriptionEntry] {
+        SpeedTestStore.displayOrder(store.subscriptions) { speedTests.record(for: $0.address)?.latency }
+    }
+
     /// The row's speed button: a gauge, or a spinner while this subscription is being probed.
     @ViewBuilder
     private func speedButton(_ entry: SubscriptionEntry) -> some View {
@@ -315,7 +322,7 @@ struct FormSettingsView: View {
             heroSection
 
             Section {
-                ForEach(store.subscriptions) { entry in
+                ForEach(sortedSubscriptions) { entry in
                     let failure = store.subscriptionErrors[entry.address]
                     HStack(spacing: 4) {
                         FormLink(symbol: failure == nil ? "list.bullet.rectangle.fill" : "exclamationmark.triangle.fill",

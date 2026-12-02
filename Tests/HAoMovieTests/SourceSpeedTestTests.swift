@@ -246,4 +246,19 @@ final class SourceSpeedTestTests: XCTestCase {
         XCTAssertNil(store.record(for: entry.address))
         XCTAssertFalse(store.isRunning)
     }
+
+    // MARK: - Display order
+
+    func testDisplayOrderFastestFirstUntestedLast() {
+        let a = SubscriptionEntry(address: "https://example.invalid/a.json")
+        let b = SubscriptionEntry(address: "https://example.invalid/b.json")
+        let c = SubscriptionEntry(address: "https://example.invalid/c.json")
+        let latency: [String: TimeInterval] = [a.address: 0.9, b.address: 0.2]
+        // Fastest tested first; the untested one stays last.
+        XCTAssertEqual(SpeedTestStore.displayOrder([a, b, c]) { latency[$0.address] }.map(\.address),
+                       [b.address, a.address, c.address])
+        // Nothing tested: the stored order is untouched.
+        XCTAssertEqual(SpeedTestStore.displayOrder([c, a]) { _ in nil }.map(\.address),
+                       [c.address, a.address])
+    }
 }
