@@ -34,7 +34,11 @@ public struct SourceSpeedTest: Sendable {
     private let session: URLSession
     private let health: SourceHealth
 
-    public init(session: URLSession = .shared, health: SourceHealth = .shared) {
+    /// `health` has no default: `SourceHealth.shared` is MainActor-isolated and
+    /// cannot be a default value of this nonisolated init (two failed attempts
+    /// proved `nonisolated` on `shared` / on `SourceHealth.init` do not work
+    /// either). Callers on the main actor pass `.shared` explicitly.
+    public init(session: URLSession = .shared, health: SourceHealth) {
         self.session = session
         self.health = health
     }
@@ -185,7 +189,7 @@ public struct SourceSpeedTest: Sendable {
     }
 
     /// Starts a probe of one subscription, cancelling any probe in flight: only one runs.
-    public func test(_ entry: SubscriptionEntry, sites: [Site], probe: SourceSpeedTest = SourceSpeedTest()) {
+    public func test(_ entry: SubscriptionEntry, sites: [Site], probe: SourceSpeedTest = SourceSpeedTest(health: .shared)) {
         cancel()
         runID += 1
         let id = runID
@@ -206,7 +210,7 @@ public struct SourceSpeedTest: Sendable {
     }
 
     /// Probes each subscription in order, one at a time; cancelling stops after the current one.
-    public func testAll(_ entries: [(entry: SubscriptionEntry, sites: [Site])], probe: SourceSpeedTest = SourceSpeedTest()) {
+    public func testAll(_ entries: [(entry: SubscriptionEntry, sites: [Site])], probe: SourceSpeedTest = SourceSpeedTest(health: .shared)) {
         cancel()
         guard !entries.isEmpty else { return }
         runID += 1

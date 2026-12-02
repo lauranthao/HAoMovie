@@ -5,7 +5,7 @@ import Observation
 /// lists mark it, until it answers again or its cooldown ends; it stays listed and opens as usual.
 /// A source is identified by its subscription and original key, so its record survives re-imports and merges.
 @MainActor @Observable public final class SourceHealth {
-    public static nonisolated let shared = SourceHealth(file: URL.cachesDirectory.appending(path: "source-health.json"))
+    public static let shared = SourceHealth(file: URL.cachesDirectory.appending(path: "source-health.json"))
 
     public enum Status: Sendable {
         /// Not asked yet, or not since its record expired.
@@ -38,10 +38,7 @@ import Observation
     private let file: URL?
     private var saveTask: Task<Void, Never>?
 
-    /// Nonisolated: it only initializes stored properties (and reads the saved
-    /// records from disk), so the `shared` singleton can be built from a
-    /// nonisolated context. Nothing here touches other isolated state.
-    public nonisolated init(file: URL?) {
+    public init(file: URL?) {
         self.file = file
         if let file, let data = try? Data(contentsOf: file),
            let saved = try? JSONDecoder().decode([String: Record].self, from: data) { records = saved }
