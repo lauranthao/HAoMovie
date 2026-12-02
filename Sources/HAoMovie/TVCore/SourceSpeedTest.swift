@@ -59,13 +59,18 @@ public struct SourceSpeedTest: Sendable {
                 // The document answered: latency is real, so it feeds the EMA of this
                 // subscription's sites; the Range probe then samples throughput.
                 let latency = fetched.seconds
-                let throughput = await rangeThroughput(url: url, headers: headers)
+                let throughput = try await rangeThroughput(url: url, headers: headers)
                 let result = Result(latency: latency, throughputKBps: throughput, measuredAt: Date())
                 await recordSuccess(result, sites: sites, origin: url)
                 return .measured(result)
             }
         } catch let error as URLError where error.code == .timedOut {
             return .timedOut
+        } catch let error as URLError where error.code == .cancelled {
+            // A cancelled `URLSession.bytes` throws `URLError(.cancelled)`, not
+            // `CancellationError`: normalize it, or a user hitting Cancel would
+            // record the subscription as unreachable.
+            throw CancellationError()
         } catch is CancellationError {
             throw CancellationError()
         } catch {
@@ -79,7 +84,9 @@ public struct SourceSpeedTest: Sendable {
 
     /// The Range probe: a second request, only after the document answered. Any failure here
     /// loses only the throughput sample — the source already proved it answers.
-    private func rangeThroughput(url: URL, headers: [String: String]) async -> Double? {
+    /// Cancellation still throws: swallowing it here would let the probe report
+    /// success (and the test-all loop move on) after the user hit Cancel.
+    private func rangeThroughput(url: URL, headers: [String: String]) async throws -> Double? {
         do {
             let request = self.request(url: url, headers: headers, range: Self.rangeBytes)
             let fetched = try await fetch(request, limit: Self.rangeBytes)
@@ -87,6 +94,10 @@ public struct SourceSpeedTest: Sendable {
                   fetched.bytes > 0, fetched.seconds > 0
             else { return nil }
             return Double(fetched.bytes) / fetched.seconds / 1024
+        } catch let error as URLError where error.code == .cancelled {
+            throw CancellationError()
+        } catch is CancellationError {
+            throw CancellationError()
         } catch {
             return nil
         }
