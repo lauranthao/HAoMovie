@@ -166,7 +166,7 @@ public struct ProgramGuide: Sendable {
             index += 2 + extraLength
             guard index <= bytes.count else { throw damaged }
         }
-        for flag in [0x08, 0x10] where flags & flag != 0 { // FNAME, FCOMMENT: NUL-terminated.
+        for flag in [UInt8(0x08), UInt8(0x10)] where flags & flag != 0 { // FNAME, FCOMMENT: NUL-terminated.
             while index < bytes.count, bytes[index] != 0 { index += 1 }
             index += 1
             guard index <= bytes.count else { throw damaged }
