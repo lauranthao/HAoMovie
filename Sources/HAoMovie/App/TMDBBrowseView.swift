@@ -87,7 +87,7 @@ struct TMDBBrowseView: View {
         }.scrollIndicators(.hidden)
     }
 
-    private func filterMenu<Content: View>(_ title: String, value: String, @ViewBuilder content: () -> Content) -> some View {
+    private func filterMenu<Content: View>(title: String, value: String, @ViewBuilder content: () -> Content) -> some View {
         Menu {
             content()
         } label: {
