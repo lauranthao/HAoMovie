@@ -227,7 +227,12 @@ struct TMDBBrowseView: View {
         Locale.autoupdatingCurrent.localizedString(forLanguageCode: code) ?? code
     }
 
-    var kind = "movie"
+    var kind = "movie" {
+        // Switching kind drops the genres, whichever way kind is set: the movie
+        // and TV genre sets differ, so a kept selection would be meaningless.
+        // (didSet does not fire in init, so the init genre survives.)
+        didSet { if oldValue != kind { genreIDs.removeAll() } }
+    }
     var genreIDs: Set<Int> = []
     var era: Era = .any
     var region: String?

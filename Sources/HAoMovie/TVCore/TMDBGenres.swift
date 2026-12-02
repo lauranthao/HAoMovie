@@ -58,7 +58,15 @@ public enum TMDBGenres {
     ]
 
     /// The genres for a `TMDBCatalogQuery` kind (`"movie"` or `"tv"`).
-    public static func genres(for kind: String) -> [Genre] { kind == "tv" ? tv : movie }
+    /// Anything else is not a kind: empty, not the movie list — a caller
+    /// passing garbage must not silently get movie genres.
+    public static func genres(for kind: String) -> [Genre] {
+        switch kind {
+        case "movie": movie
+        case "tv": tv
+        default: []
+        }
+    }
 
     /// A genre's localized name, or nil when the id is not a genre of this kind.
     public static func name(for id: Int, kind: String) -> String? {
