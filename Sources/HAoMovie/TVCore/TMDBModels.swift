@@ -391,6 +391,11 @@ public struct TMDBMatchRequest: Codable, Sendable {
 public struct TMDBMatchSource: Codable, Sendable {
     public let key: String
     public let name: String
+
+    public init(key: String, name: String) {
+        self.key = key
+        self.name = name
+    }
 }
 
 public struct TMDBMatch: Codable, Sendable {
@@ -511,5 +516,49 @@ public struct TMDBLinkRequest: Codable, Sendable {
         self.mediaType = mediaType
         self.id = id
         self.season = season
+    }
+
+    enum CodingKeys: String, CodingKey { case request, mediaType, id, season }
+
+    /// No nulls on the wire: a missing season is omitted, like `TMDBMatchRequest`.
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(request, forKey: .request)
+        try container.encode(mediaType, forKey: .mediaType)
+        try container.encode(id, forKey: .id)
+        try container.encodeIfPresent(season, forKey: .season)
+    }
+
+    /// The link for a viewer-picked title: the original match request with the
+    /// source video filled in. `/v1/link` rejects the call without both a
+    /// source (`key`) and an `item`, so callers must have a source video to link.
+    public static func pick(request: TMDBMatchRequest, sourceKey: String, sourceName: String,
+                            item: String, card: TMDBCard, season: Int?) -> TMDBLinkRequest {
+        var filled = request
+        filled.source = TMDBMatchSource(key: sourceKey, name: sourceName)
+        filled.item = item
+        return TMDBLinkRequest(request: filled, mediaType: card.mediaType, id: card.id, season: season)
+    }
+}
+
+/// What a detail page needs to correct a match: the original match request
+/// plus the source video it was matched for. The season is passed at link
+/// time (it changes when the viewer picks another season), not stored here.
+public struct TMDBLinkContext: Sendable {
+    public let request: TMDBMatchRequest
+    public let sourceKey: String
+    public let sourceName: String
+    public let item: String
+
+    public init(request: TMDBMatchRequest, sourceKey: String, sourceName: String, item: String) {
+        self.request = request
+        self.sourceKey = sourceKey
+        self.sourceName = sourceName
+        self.item = item
+    }
+
+    public func link(for card: TMDBCard, season: Int?) -> TMDBLinkRequest {
+        TMDBLinkRequest.pick(request: request, sourceKey: sourceKey, sourceName: sourceName,
+                             item: item, card: card, season: season)
     }
 }

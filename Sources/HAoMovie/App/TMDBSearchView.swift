@@ -6,7 +6,14 @@ import SwiftUI
 /// `SearchSuggestions.trending()`; when that feed fails the chips simply
 /// disappear — no fake data, no error. This page is not gated on a
 /// subscription: TMDB metadata needs none.
+///
+/// Pick-a-title mode: when `onPick` is set, tapping a title calls it instead
+/// of opening the detail page, and the People segment is hidden (a person is
+/// not a title to link).
 struct TMDBSearchView: View {
+    /// Called with the picked title in pick-a-title mode; nil opens details.
+    var onPick: ((TMDBCard) -> Void)? = nil
+
     @State private var query = ""
     @State private var kind: SearchKind = .movie
     @State private var cards: [TMDBCard] = []
@@ -28,11 +35,14 @@ struct TMDBSearchView: View {
         }
     }
 
+    /// Segments to offer: titles only while picking (a person cannot be linked).
+    private var kinds: [SearchKind] { onPick == nil ? SearchKind.allCases : [.movie, .tv] }
+
     var body: some View {
         List {
             Section {
                 Picker("", selection: $kind) {
-                    ForEach(SearchKind.allCases, id: \.self) { kind in
+                    ForEach(kinds, id: \.self) { kind in
                         Text(kind.title).tag(kind)
                     }
                 }
@@ -72,8 +82,13 @@ struct TMDBSearchView: View {
                     }
                 } else {
                     ForEach(cards) { card in
-                        RouteLink { TMDBDetailView(type: card.mediaType, id: card.id) } label: {
-                            cardRow(card)
+                        if let onPick {
+                            Button { onPick(card) } label: { cardRow(card) }
+                                .buttonStyle(.plain)
+                        } else {
+                            RouteLink { TMDBDetailView(type: card.mediaType, id: card.id) } label: {
+                                cardRow(card)
+                            }
                         }
                     }
                 }

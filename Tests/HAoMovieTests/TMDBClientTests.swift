@@ -296,6 +296,29 @@ final class TMDBClientTests: XCTestCase {
         XCTAssertEqual(result.candidates.count, 1)
     }
 
+    func testAmbiguousResultDecodesCandidates() throws {
+        let json = """
+        {"type": "result", "status": "ambiguous", "match": null, "season": null,
+         "numbering": null, "unmatched": "",
+         "candidates": [{"mediaType": "movie", "id": 1, "name": "A", "originalName": "A",
+                         "year": 2020, "poster": null, "backdrop": null, "overview": "",
+                         "rating": 7.0, "genreIDs": null},
+                        {"mediaType": "tv", "id": 2, "name": "B", "originalName": "B",
+                         "year": 2021, "poster": null, "backdrop": null, "overview": "",
+                         "rating": 8.0, "genreIDs": null}],
+         "details": null, "cached": false}
+        """
+        let result = try decode(TMDBMatchResult.self, json)
+        XCTAssertEqual(result.status, "ambiguous")
+        XCTAssertFalse(result.isMatched)
+        XCTAssertNil(result.match)
+        XCTAssertNil(result.details)
+        XCTAssertEqual(result.candidates.count, 2)
+        XCTAssertEqual(result.candidates[0].name, "A")
+        XCTAssertEqual(result.candidates[1].mediaType, .tv)
+        XCTAssertEqual(result.candidates[1].year, 2021)
+    }
+
     func testMatchProgressLineParses() {
         let line = #"{"type":"progress","step":"search","turn":1,"query":"流浪地球","name":null,"year":2019,"season":null}"#
         let event = TMDBMatchEvent.parse(line: line)
@@ -341,6 +364,35 @@ final class TMDBClientTests: XCTestCase {
         let raw = try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: Any])
         XCTAssertEqual(Set(raw.keys), ["title", "year", "type"])
         XCTAssertEqual(raw["title"] as? String, "流浪地球")
+    }
+
+    func testLinkRequestPickFillsSourceAndItem() throws {
+        let request = TMDBMatchRequest(title: "庆余年", year: "2019", type: .tv)
+        let card = try decode(TMDBCard.self, #"{"mediaType":"tv","id":999,"name":"庆余年","originalName":"庆余年","year":2019,"poster":null,"backdrop":null,"overview":"","rating":8.5,"genreIDs":null}"#)
+        let link = TMDBLinkRequest.pick(request: request, sourceKey: "sub-1", sourceName: "某源",
+                                        item: "vod-9", card: card, season: 2)
+        XCTAssertEqual(link.request.title, "庆余年")
+        XCTAssertEqual(link.request.source?.key, "sub-1")
+        XCTAssertEqual(link.request.source?.name, "某源")
+        XCTAssertEqual(link.request.item, "vod-9")
+        XCTAssertEqual(link.mediaType, .tv)
+        XCTAssertEqual(link.id, 999)
+        XCTAssertEqual(link.season, 2)
+        let data = try JSONEncoder().encode(link)
+        let raw = try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let inner = try XCTUnwrap(raw["request"] as? [String: Any])
+        XCTAssertEqual((inner["source"] as? [String: Any])?["key"] as? String, "sub-1")
+        XCTAssertEqual(inner["item"] as? String, "vod-9")
+        XCTAssertEqual(raw["season"] as? Int, 2)
+    }
+
+    func testLinkRequestOmitsNilSeason() throws {
+        let request = TMDBMatchRequest(title: "流浪地球", year: "2019", type: .movie)
+        let link = TMDBLinkRequest(request: request, mediaType: .movie, id: 123)
+        let data = try JSONEncoder().encode(link)
+        let raw = try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertNil(raw["season"])
+        XCTAssertEqual(Set(raw.keys), ["request", "mediaType", "id"])
     }
 
     // MARK: - Client flows (stubbed transport)
@@ -470,6 +522,38 @@ final class TMDBClientTests: XCTestCase {
         try await client.link(TMDBLinkRequest(request: matchRequest, mediaType: .movie, id: 123))
         XCTAssertEqual(StubURLProtocol.lastRequest?.url?.path, "/v1/link")
         XCTAssertEqual(StubURLProtocol.lastRequest?.httpMethod, "POST")
+    }
+
+    func testLinkContextBuildsLinkForCard() throws {
+        let request = TMDBMatchRequest(title: "庆余年", year: "2019", type: .tv)
+        let context = TMDBLinkContext(request: request, sourceKey: "sub-1", sourceName: "某源", item: "vod-9")
+        let card = try decode(TMDBCard.self, #"{"mediaType":"tv","id":999,"name":"庆余年","originalName":"庆余年","year":2019,"poster":null,"backdrop":null,"overview":"","rating":8.5,"genreIDs":null}"#)
+        let link = context.link(for: card, season: 2)
+        XCTAssertEqual(link.request.source?.key, "sub-1")
+        XCTAssertEqual(link.request.source?.name, "某源")
+        XCTAssertEqual(link.request.item, "vod-9")
+        XCTAssertEqual(link.mediaType, .tv)
+        XCTAssertEqual(link.id, 999)
+        XCTAssertEqual(link.season, 2)
+        XCTAssertNil(context.link(for: card, season: nil).season)
+    }
+
+    /// The pick flow at the client level: link the picked title, then load its details.
+    func testPickFlowLinksThenLoadsDetails() async throws {
+        let client = makeClient()
+        StubURLProtocol.handler = { request in
+            if request.url?.path == "/v1/link" { return Self.respond(json: "", status: 204) }
+            return Self.respond(json: Self.movieDetailsJSON)
+        }
+        let request = TMDBMatchRequest(title: "流浪地球", year: "2019", type: .movie)
+        let context = TMDBLinkContext(request: request, sourceKey: "sub-1", sourceName: "某源", item: "vod-9")
+        let card = try decode(TMDBCard.self, #"{"mediaType":"movie","id":123,"name":"流浪地球","originalName":"流浪地球","year":2019,"poster":null,"backdrop":null,"overview":"","rating":8.0,"genreIDs":null}"#)
+        try await client.link(context.link(for: card, season: nil))
+        XCTAssertEqual(StubURLProtocol.lastRequest?.url?.path, "/v1/link")
+        let details = try await client.details(type: card.mediaType, id: card.id)
+        XCTAssertEqual(details.id, 123)
+        XCTAssertEqual(details.name, "流浪地球")
+        XCTAssertEqual(StubURLProtocol.lastRequest?.url?.path, "/v1/details")
     }
 
     // MARK: - Base URL configuration

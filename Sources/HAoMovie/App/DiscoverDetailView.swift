@@ -6,9 +6,11 @@ import SwiftUI
 /// The TMDB half now runs through the Worker: the page matches the title in the background
 /// (`POST /v1/match`) and, when it matches, adds the TMDB rating to the facts line, the overview,
 /// cast, stills and recommendations below the identity, the matched season's episodes as the
-/// catalog fallback, and a season picker inside the episodes. An ambiguous match, a title the
-/// Worker cannot find, or any failure leaves the page exactly as it was — nothing here invents
-/// TMDB data, and no picker or prompt appears for it (those are a parent decision, not this page's).
+/// catalog fallback, and a season picker inside the episodes. An ambiguous match shows the
+/// candidates to pick from ("Which one is it?"); picking one links it (`POST /v1/link`) and
+/// loads its details. "Not This Title?" opens a TMDB search to pick another title instead.
+/// A title the Worker cannot find, or any failure, leaves the page exactly as it was — nothing
+/// here invents TMDB data.
 struct DiscoverDetailView: View {
     @Environment(Store.self) private var store
     @Environment(\.colorScheme) private var appColorScheme
@@ -22,6 +24,16 @@ struct DiscoverDetailView: View {
     @State private var tmdbDetails: TMDBDetails?
     /// The season whose TMDB details are loaded (the match season, or the picked one).
     @State private var tmdbSeason: Int?
+    /// The match request the background match ran with: `/v1/link` needs it back.
+    @State private var tmdbMatchRequest: TMDBMatchRequest?
+    /// An ambiguous match's candidates, until the viewer picks one.
+    @State private var tmdbCandidates: [TMDBCard]?
+    /// The candidate being linked right now; rows are disabled while it is set.
+    @State private var linkingCandidate: TMDBCard?
+    /// The last link failure, shown under the picker until the next pick.
+    @State private var linkError: TMDBClientError?
+    /// The manual title picker ("Not This Title?" / "None of These").
+    @State private var showingTitlePicker = false
     private var dark: Bool { paint?.isDark ?? true }
 
     var body: some View {
@@ -37,24 +49,34 @@ struct DiscoverDetailView: View {
                 paint = await DiscoverPainter.shared.paint(cover)
             }
             // The TMDB match runs behind the page: it takes seconds on a cold match and
-            // minutes at worst, so the page never waits for it. Ambiguous, not found or
-            // failed matches leave the page as it was.
+            // minutes at worst, so the page never waits for it. An ambiguous match keeps
+            // its candidates for the viewer to pick from; not found or failed matches
+            // leave the page as it was.
             .task(id: item.id) {
-                guard tmdbDetails == nil else { return }
+                guard tmdbDetails == nil, tmdbCandidates == nil else { return }
                 let type: TMDBMediaType = item.mediaType == .tv ? .tv : .movie
                 let request = TMDBMatchRequest(title: DoubanCatalog.searchTitle(item),
                                                year: item.year.map(String.init), type: type)
-                guard let result = try? await TMDBClient().match(request),
-                      result.isMatched, let match = result.match else { return }
-                if let details = result.details {
-                    tmdbDetails = details
-                    tmdbSeason = details.season?.number ?? result.season ?? match.season
-                } else {
-                    let season = result.season ?? match.season
-                    tmdbDetails = try? await TMDBClient().details(type: type, id: match.id, season: season)
-                    tmdbSeason = tmdbDetails?.season?.number ?? season
+                tmdbMatchRequest = request
+                guard let result = try? await TMDBClient().match(request) else { return }
+                if result.isMatched, let match = result.match {
+                    if let details = result.details {
+                        tmdbDetails = details
+                        tmdbSeason = details.season?.number ?? result.season ?? match.season
+                    } else {
+                        let season = result.season ?? match.season
+                        tmdbDetails = try? await TMDBClient().details(type: type, id: match.id, season: season)
+                        tmdbSeason = tmdbDetails?.season?.number ?? season
+                    }
+                } else if result.status == "ambiguous", !result.candidates.isEmpty {
+                    tmdbCandidates = result.candidates
                 }
             }
+            #if os(tvOS)
+            .fullScreenCover(isPresented: $showingTitlePicker) { titlePicker }
+            #else
+            .sheet(isPresented: $showingTitlePicker) { titlePicker }
+            #endif
     }
 
     @ViewBuilder private var page: some View {
@@ -195,7 +217,7 @@ struct DiscoverDetailView: View {
     }
 
     /// The TMDB sections for the matched title, between the identity and the episodes.
-    /// Nothing renders until the match lands.
+    /// Nothing renders until the match lands; an ambiguous match renders its picker instead.
     @ViewBuilder private var tmdbSections: some View {
         if let tmdb = tmdbDetails {
             VStack(alignment: .leading, spacing: 32) {
@@ -211,7 +233,128 @@ struct DiscoverDetailView: View {
                     TMDBStillsRail(title: L10n.text("Stills"), stills: tmdb.stills, headingSize: DiscoverLayout.heading)
                 }
                 if !tmdb.recommendations.isEmpty {
-                    TMDBCardRail(title: L10n.text("You May Like"), cards: tmdb.recommendations, headingSize: DiscoverLayout.heading)
+                    TMDBCardRail(title: L10n.text("You May Like"), cards: tmdb.recommendations,
+                                 headingSize: DiscoverLayout.heading, linkContext: tmdbLinkContext)
+                }
+                Button(L10n.text("Not This Title?")) { showingTitlePicker = true }
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 16)
+                    .disabled(linkingCandidate != nil)
+            }
+        } else if tmdbCandidates != nil {
+            ambiguousPicker
+        }
+    }
+
+    /// The correction context for this title: the match request plus the source
+    /// video the sources search settled on. Nil until both exist — without a
+    /// source video `/v1/link` has nothing to link.
+    private var tmdbLinkContext: TMDBLinkContext? {
+        guard let request = tmdbMatchRequest, let chosen = sources?.chosen else { return nil }
+        return TMDBLinkContext(request: request, sourceKey: chosen.site.key,
+                               sourceName: chosen.site.name, item: chosen.video.id)
+    }
+
+    /// Links a viewer-picked title (`POST /v1/link`) and loads its TMDB details.
+    /// Without a source video there is nothing to link, so the pick applies to
+    /// this page only; the details still load. A failed link shows its error
+    /// and leaves the page as it was.
+    private func pickCandidate(_ card: TMDBCard) async {
+        linkingCandidate = card
+        linkError = nil
+        do {
+            if let context = tmdbLinkContext {
+                try await TMDBClient().link(context.link(for: card, season: tmdbSeason))
+            }
+            let details = try await TMDBClient().details(type: card.mediaType, id: card.id,
+                                                          season: card.mediaType == .tv ? tmdbSeason : nil)
+            tmdbDetails = details
+            tmdbSeason = details.season?.number ?? tmdbSeason
+            tmdbCandidates = nil
+        } catch let error as TMDBClientError {
+            linkError = error
+        } catch {
+            linkError = .network(error.localizedDescription)
+        }
+        linkingCandidate = nil
+    }
+
+    /// "Which one is it?": the ambiguous match's candidates, straight from
+    /// `/v1/match` — no invented titles. Picking one links it and loads it;
+    /// "None of These" opens the title search instead.
+    @ViewBuilder private var ambiguousPicker: some View {
+        if let candidates = tmdbCandidates {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(L10n.text("Which one is it?"))
+                    .font(.system(size: DiscoverLayout.heading, weight: .semibold))
+                Text(L10n.text("TMDB has more than one title like this. Choose one to see its cast, artwork and episodes."))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                ForEach(candidates) { card in
+                    Button { Task { await pickCandidate(card) } } label: {
+                        candidateRow(card, linking: linkingCandidate?.id == card.id)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(linkingCandidate != nil)
+                }
+                if let linkError {
+                    Text(linkError.localizedDescription)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+                Button(L10n.text("None of These")) { showingTitlePicker = true }
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .disabled(linkingCandidate != nil)
+            }
+            .padding(.horizontal, 16)
+        }
+    }
+
+    private func candidateRow(_ card: TMDBCard, linking: Bool) -> some View {
+        HStack(spacing: 12) {
+            PosterImage(url: card.poster)
+                .frame(width: 54, height: 81)
+                .clipShape(.rect(cornerRadius: 6))
+            VStack(alignment: .leading, spacing: 4) {
+                Text(card.name)
+                    .font(.subheadline)
+                    .lineLimit(2)
+                Text(candidateMeta(card))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            if linking {
+                ProgressView()
+            } else {
+                Image(systemName: "chevron.right")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .contentShape(.rect)
+    }
+
+    private func candidateMeta(_ card: TMDBCard) -> String {
+        var parts: [String] = []
+        if let year = card.year { parts.append(String(year)) }
+        if let rating = card.rating { parts.append(String(format: "%.1f", rating)) }
+        if !card.originalName.isEmpty, card.originalName != card.name { parts.append(card.originalName) }
+        return parts.joined(separator: " · ")
+    }
+
+    /// The manual title picker: TMDB search in pick-a-title mode.
+    private var titlePicker: some View {
+        NavigationStack {
+            TMDBSearchView(onPick: { card in
+                showingTitlePicker = false
+                Task { await pickCandidate(card) }
+            })
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(L10n.text("Cancel")) { showingTitlePicker = false }
                 }
             }
         }

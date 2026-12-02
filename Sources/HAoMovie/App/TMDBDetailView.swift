@@ -5,23 +5,41 @@ import SwiftUI
 /// source video opens the existing title search (`store.searchVideos`).
 /// Every section renders only when its data exists; a failed load shows a
 /// retry button and nothing else.
+///
+/// "Not This Title?" (only when `linkContext` is set — the page was reached
+/// from a matched title) opens a TMDB search to pick another title, links it
+/// (`POST /v1/link`) and reloads this page in place for the picked title.
 struct TMDBDetailView: View {
     let type: TMDBMediaType
     let id: Int
     /// Season to open for TV (from a match); nil loads the default season.
     let initialSeason: Int?
+    /// The correction context, when this page was reached from a matched title.
+    /// Nil on plain TMDB pages (search, shelves): there is no match to correct,
+    /// so no button appears.
+    let linkContext: TMDBLinkContext?
 
     @Environment(Store.self) private var store
     @State private var details: TMDBDetails?
     @State private var sources: [TMDBSourcesEntry] = []
     @State private var loadError: TMDBClientError?
     @State private var selectedSeason: Int?
+    /// The title actually shown: picking another title swaps these in place.
+    @State private var shownType: TMDBMediaType
+    @State private var shownId: Int
+    /// The last link failure, shown under the "Not This Title?" button.
+    @State private var linkError: TMDBClientError?
+    /// The manual title picker.
+    @State private var showingTitlePicker = false
 
-    init(type: TMDBMediaType, id: Int, season: Int? = nil) {
+    init(type: TMDBMediaType, id: Int, season: Int? = nil, linkContext: TMDBLinkContext? = nil) {
         self.type = type
         self.id = id
         self.initialSeason = season
+        self.linkContext = linkContext
         _selectedSeason = State(initialValue: season)
+        _shownType = State(initialValue: type)
+        _shownId = State(initialValue: id)
     }
 
     var body: some View {
@@ -43,20 +61,63 @@ struct TMDBDetailView: View {
         }
         .navigationTitle(details?.name ?? "")
         .navigationBarTitleDisplayMode(.inline)
-        .task(id: id) { await load() }
+        .task(id: shownId) { await load() }
+        #if os(tvOS)
+        .fullScreenCover(isPresented: $showingTitlePicker) { titlePicker }
+        #else
+        .sheet(isPresented: $showingTitlePicker) { titlePicker }
+        #endif
     }
 
     private func load() async {
         loadError = nil
         do {
-            let loaded = try await TMDBClient().details(type: type, id: id, season: selectedSeason)
+            let loaded = try await TMDBClient().details(type: shownType, id: shownId, season: selectedSeason)
             details = loaded
             if selectedSeason == nil { selectedSeason = loaded.season?.number }
-            sources = (try? await TMDBClient().sources(type: type, id: id)) ?? []
+            sources = (try? await TMDBClient().sources(type: shownType, id: shownId)) ?? []
         } catch let error as TMDBClientError {
             loadError = error
         } catch {
             loadError = .network(error.localizedDescription)
+        }
+    }
+
+    /// Links a viewer-picked title (`POST /v1/link`) and shows it on this page.
+    /// Without a link context there is nothing to link, so the pick just
+    /// reloads the page. A failed link shows its error and leaves the page.
+    private func pickTitle(_ card: TMDBCard) async {
+        linkError = nil
+        do {
+            if let context = linkContext {
+                try await TMDBClient().link(context.link(for: card, season: shownType == .tv ? selectedSeason : nil))
+            }
+            selectedSeason = nil
+            if card.mediaType == shownType, card.id == shownId {
+                await load()
+            } else {
+                shownType = card.mediaType
+                shownId = card.id
+            }
+        } catch let error as TMDBClientError {
+            linkError = error
+        } catch {
+            linkError = .network(error.localizedDescription)
+        }
+    }
+
+    /// The manual title picker: TMDB search in pick-a-title mode.
+    private var titlePicker: some View {
+        NavigationStack {
+            TMDBSearchView(onPick: { card in
+                showingTitlePicker = false
+                Task { await pickTitle(card) }
+            })
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(L10n.text("Cancel")) { showingTitlePicker = false }
+                }
+            }
         }
     }
 
@@ -87,6 +148,15 @@ struct TMDBDetailView: View {
                         }
                         .buttonStyle(.bordered)
                     }
+                    if linkContext != nil {
+                        Button(L10n.text("Not This Title?")) { showingTitlePicker = true }
+                            .buttonStyle(.bordered)
+                        if let linkError {
+                            Text(linkError.localizedDescription)
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
                 }
                 .padding(.horizontal, 16)
                 if !details.overview.isEmpty {
@@ -100,7 +170,7 @@ struct TMDBDetailView: View {
                 if !details.stills.isEmpty {
                     TMDBStillsRail(title: L10n.text("Stills"), stills: details.stills)
                 }
-                if type == .tv, !details.seasons.isEmpty {
+                if shownType == .tv, !details.seasons.isEmpty {
                     seasonsSection(details)
                 }
                 if !details.crew.isEmpty || !details.studios.isEmpty || !details.networks.isEmpty {
@@ -204,7 +274,7 @@ struct TMDBDetailView: View {
                     factRow(L10n.text("Studio"), studioNames.joined(separator: ", "))
                 }
                 if let date = details.date {
-                    factRow(type == .tv ? L10n.text("First Aired") : L10n.text("Released"), date)
+                    factRow(shownType == .tv ? L10n.text("First Aired") : L10n.text("Released"), date)
                 }
                 if !details.countries.isEmpty {
                     factRow(L10n.text("Country or Region"), details.countries.joined(separator: ", "))
@@ -347,11 +417,13 @@ struct TMDBPersonView: View {
 }
 
 /// Horizontal rail of TMDB title cards. Tapping a card opens its detail page.
-/// A card with linked source videos shows how many.
+/// A card with linked source videos shows how many. `linkContext`, when set,
+/// is passed to the detail page so its "Not This Title?" can correct the match.
 struct TMDBCardRail: View {
     let title: String
     let cards: [TMDBCard]
     var headingSize: CGFloat = 20
+    var linkContext: TMDBLinkContext? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -361,7 +433,7 @@ struct TMDBCardRail: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: 12) {
                     ForEach(cards) { card in
-                        RouteLink { TMDBDetailView(type: card.mediaType, id: card.id) } label: {
+                        RouteLink { TMDBDetailView(type: card.mediaType, id: card.id, linkContext: linkContext) } label: {
                             VStack(alignment: .leading, spacing: 6) {
                                 PosterImage(url: card.poster)
                                     .frame(width: 112, height: 168)
