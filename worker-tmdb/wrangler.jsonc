@@ -19,7 +19,7 @@
     { "name": "CATALOG_SEARCH_LIMITER", "namespace_id": "4303", "simple": { "limit": 120, "period": 60 } }
   ],
   // Secrets: OPENAI_API_KEY, GEMINI_API_KEY (retained for switching back), TMDB_TOKEN (wrangler secret put).
-  "vars": { "AI_PROVIDER": "openai", "OPENAI_MODEL": "gpt-4o-mini", "GEMINI_MODEL": "gemini-2.0-flash", "DAILY_RUNS": "2000" },
+  "vars": { "AI_PROVIDER": "openai", "OPENAI_MODEL": "gpt-4o-mini", "GEMINI_MODEL": "gemini-3.8-flash", "DAILY_RUNS": "2000" },
   // Daily: drop expired answers.
   "triggers": { "crons": ["23 3 * * *"] },
   "observability": { "enabled": false }

@@ -1137,6 +1137,15 @@
 "Look Up Titles on TMDB" = "Look Up Titles on TMDB";
 "Shows cast, artwork and episode details from TMDB on video pages. Sends the video's title, its details from the source and the source's name to Yingxia's lookup service, never your accounts or subscription addresses." = "Shows cast, artwork and episode details from TMDB on video pages. Sends the video's title, its details from the source and the source's name to HAo Movie's lookup service, never your accounts or subscription addresses.";
 "You May Like" = "You May Like";
+"Source Videos" = "Source Videos";
+"Trending Searches" = "Trending Searches";
+"TMDB Worker" = "TMDB Worker";
+"Worker Address" = "Worker Address";
+"Known For" = "Known For";
+"Reset to Default" = "Reset to Default";
+"Current Address" = "Current Address";
+"That address isn't valid. Use an https address like the default." = "That address isn't valid. Use an https address like the default.";
+"TMDB details, search and Discover shelves come from this Worker. Leave it blank to use the default." = "TMDB details, search and Discover shelves come from this Worker. Leave it blank to use the default.";
 
 /* Short-drama sources */
 "Xifan" = "Xifan";

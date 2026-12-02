@@ -19,7 +19,7 @@ TMDB token and our own model keys. It never calls yingxia's Worker or uses their
   Failures are errors, never `notFound`, and are not kept.
 - An AI agent (`src/agent.ts`) defaults to OpenAI Responses (`AI_PROVIDER=openai`, model from `OPENAI_MODEL`,
   default `gpt-4o-mini`). Set `AI_PROVIDER=gemini` to use the retained Gemini implementation and `GEMINI_MODEL`
-  (default `gemini-2.0-flash`). Both providers search TMDB with tools (`search`, `details`, `season`)
+  (default `gemini-3.8-flash`). Both providers search TMDB with tools (`search`, `details`, `season`)
   and submit an answer. The agent may only name works the tools showed; `matched` needs confidence ≥ 0.8, else it becomes
   `ambiguous`. Budgets per run: 8 searches (pages count), 6 details, 3 seasons, 10 model turns. Before searching it
   decides whether the video can be on TMDB at all: AI-generated videos and short dramas are `notFound` (reason
@@ -104,7 +104,7 @@ An existing database gets new columns and tables from `migrations/` (`npx wrangl
 | `GEMINI_API_KEY` | Gemini API key | Only when `AI_PROVIDER=gemini` |
 
 Vars (plain, in `wrangler.jsonc`): `AI_PROVIDER` (`openai`|`gemini`, default `openai`), `OPENAI_MODEL`
-(default `gpt-4o-mini`), `GEMINI_MODEL` (default `gemini-2.0-flash`), `DAILY_RUNS` (default `2000`).
+(default `gpt-4o-mini`), `GEMINI_MODEL` (default `gemini-3.8-flash`), `DAILY_RUNS` (default `2000`).
 
 ## Check answers
 

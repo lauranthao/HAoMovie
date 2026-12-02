@@ -5,10 +5,11 @@ import UIKit
 
 /// All-source search in Yingxia's catalog-search form: a bottom glass input bar,
 /// history chips, and 136-point glass result cards over a drifting gradient.
-/// The engine stays HAoMovie's source search (SearchModel): TMDB search, feeds,
-/// filters and people rails need the TMDB Worker, which is not deployed yet,
-/// so they are not faked here. Per-source chips, progress, Failed Sources +
-/// retry, and per-source Load More are HAoMovie's own strengths, kept.
+/// The engine stays HAoMovie's source search (SearchModel). TMDB title search
+/// (`TMDBSearchView`, via the Worker) sits in the top chrome as its own row and
+/// is never gated on a subscription — TMDB metadata needs none. Per-source chips,
+/// progress, Failed Sources + retry, and per-source Load More are HAoMovie's own
+/// strengths, kept.
 struct GlobalSearchView: View {
     @Environment(Store.self) private var store
     @State private var query = ""
@@ -71,6 +72,20 @@ struct GlobalSearchView: View {
     private var topChrome: some View {
         VStack(spacing: 20) {
             Text(L10n.text("Search")).font(.system(size: 17, weight: .semibold)).frame(height: 44).frame(maxWidth: .infinity)
+            // TMDB title search: always here, subscription or not — metadata needs none.
+            RouteLink { TMDBSearchView() } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: "magnifyingglass").font(.system(size: 15)).foregroundStyle(.secondary)
+                    Text(L10n.text("Search TMDB")).font(.subheadline)
+                    Spacer()
+                    Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
+                }
+                .padding(.horizontal, 16).frame(height: 44)
+                .glassSurface(.regular, in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .padding(.horizontal, 16)
+            .accessibilityIdentifier("search.tmdb")
             if store.subscription != nil {
                 SourceStrip(items: [SourceStrip.Item(id: "", name: L10n.text("All Sources"))]
                     + model.matches.map { SourceStrip.Item(id: $0.id, name: $0.site.name) },

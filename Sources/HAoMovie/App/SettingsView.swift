@@ -558,6 +558,8 @@ struct FormSettingsView: View {
             Section {
                 FormLink(symbol: "internaldrive", tint: .blue, title: L10n.text("Local Cache")) { CacheSettingsView() }
                     .settingsAnchor(.localCache)
+                FormLink(symbol: "server.rack", tint: .blue, title: L10n.text("TMDB Worker")) { TMDBWorkerSettingsView() }
+                    .settingsAnchor(.tmdbWorker)
                 FormLink(symbol: "doc.text.magnifyingglass", tint: .gray, title: L10n.text("Diagnostic Logs")) { DiagnosticsView() }
                     .settingsAnchor(.diagnostics)
                 #if os(iOS)
@@ -836,6 +838,7 @@ private enum SettingsSearchTarget: Hashable, Sendable {
     case sharperPicture
     case smoothMotion
     case localCache
+    case tmdbWorker
     case diagnostics
     case privacy
     case errorReports
@@ -1032,6 +1035,8 @@ private extension FormSettingsView {
 
         add(.localCache, title: L10n.text("Local Cache"), section: secAdvanced,
             keywords: ["cache", "storage", "clear", "clean", "disk", "缓存", "清理", "空间"])
+        add(.tmdbWorker, title: L10n.text("TMDB Worker"), section: secAdvanced,
+            keywords: ["tmdb", "worker", "address", "server", "worker地址", "服务器"])
         add(.diagnostics, title: L10n.text("Diagnostic Logs"), section: secAdvanced,
             keywords: ["log", "diagnostic", "debug", "日志", "诊断"])
         #if os(iOS)
@@ -2701,5 +2706,63 @@ extension View {
         #else
         ignoresSafeArea()
         #endif
+    }
+}
+
+/// The TMDB Worker's address. Blank means the deployed default; anything saved must be an
+/// http(s) address with a host, or it is refused and the old value stays. The client reads
+/// this on every load, so a change applies on the next refresh. No key or token lives here.
+private struct TMDBWorkerSettingsView: View {
+    @State private var address = UserDefaults.standard.string(forKey: TMDBConfiguration.baseURLDefaultsKey) ?? ""
+    @State private var invalid = false
+
+    var body: some View {
+        Form {
+            Section {
+                TextField(TMDBConfiguration.defaultBaseURLString, text: $address)
+                    .autocorrectionDisabled()
+                    .onSubmit(save)
+                    .onChange(of: address) { _, _ in invalid = false }
+                if invalid {
+                    Text(L10n.text("That address isn't valid. Use an https address like the default."))
+                        .font(.footnote).foregroundStyle(.red)
+                }
+            } header: {
+                Text(L10n.text("Worker Address"))
+            } footer: {
+                Text(L10n.text("TMDB details, search and Discover shelves come from this Worker. Leave it blank to use the default."))
+            }
+            Section {
+                Button(L10n.text("Reset to Default")) {
+                    UserDefaults.standard.removeObject(forKey: TMDBConfiguration.baseURLDefaultsKey)
+                    address = ""
+                    invalid = false
+                }
+                HStack {
+                    Text(L10n.text("Current Address"))
+                    Spacer(minLength: 8)
+                    Text(TMDBConfiguration.baseURL.absoluteString).foregroundStyle(.secondary)
+                }
+            }
+        }
+        .navigationTitle(L10n.text("TMDB Worker"))
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func save() {
+        let trimmed = address.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty {
+            UserDefaults.standard.removeObject(forKey: TMDBConfiguration.baseURLDefaultsKey)
+            invalid = false
+            return
+        }
+        guard let url = URL(string: trimmed),
+              let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https",
+              url.host != nil else {
+            invalid = true
+            return
+        }
+        UserDefaults.standard.set(trimmed, forKey: TMDBConfiguration.baseURLDefaultsKey)
+        invalid = false
     }
 }

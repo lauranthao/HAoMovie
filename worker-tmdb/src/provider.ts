@@ -22,7 +22,7 @@ export function modelConfig(env: Config): OpenAI | (Gemini & { provider: "gemini
   }
   if (provider === "gemini") {
     if (!env.GEMINI_API_KEY?.trim()) throw new ModelError("GEMINI_API_KEY is not configured.");
-    return { provider, key: env.GEMINI_API_KEY.trim(), model: env.GEMINI_MODEL || "gemini-2.0-flash" };
+    return { provider, key: env.GEMINI_API_KEY.trim(), model: env.GEMINI_MODEL || "gemini-3.8-flash" };
   }
   throw new ModelError("AI_PROVIDER must be openai or gemini.");
 }

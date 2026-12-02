@@ -3,11 +3,12 @@ import SwiftUI
 /// A Douban title's page: its cover tints the page, its name and facts sit under it, and its episodes
 /// are found on the viewer's own sources while the page is on screen.
 ///
-/// This is Yingxia's `DiscoverDetailView` with the TMDB half left out: no logo title, no TMDB rating,
-/// no cast, crew, studios, genres, stills, trailer, facts or recommendations — those all need the TMDB
-/// Worker, which is not deployed. What is here is the shell Yingxia draws around them (painted backdrop,
-/// centred identity, 54-point action capsule, source auto-search with Change Source), filled with the
-/// Douban title's own facts. The TMDB sections join when the Worker lands; nothing here invents TMDB data.
+/// The TMDB half now runs through the Worker: the page matches the title in the background
+/// (`POST /v1/match`) and, when it matches, adds the TMDB rating to the facts line, the overview,
+/// cast, stills and recommendations below the identity, the matched season's episodes as the
+/// catalog fallback, and a season picker inside the episodes. An ambiguous match, a title the
+/// Worker cannot find, or any failure leaves the page exactly as it was — nothing here invents
+/// TMDB data, and no picker or prompt appears for it (those are a parent decision, not this page's).
 struct DiscoverDetailView: View {
     @Environment(Store.self) private var store
     @Environment(\.colorScheme) private var appColorScheme
@@ -17,6 +18,10 @@ struct DiscoverDetailView: View {
     @State private var onScreen = false
     @State private var sources: DiscoverSources?
     @State private var seasonNumber: Int?
+    /// The TMDB match for this title, once the background match lands.
+    @State private var tmdbDetails: TMDBDetails?
+    /// The season whose TMDB details are loaded (the match season, or the picked one).
+    @State private var tmdbSeason: Int?
     private var dark: Bool { paint?.isDark ?? true }
 
     var body: some View {
@@ -31,6 +36,25 @@ struct DiscoverDetailView: View {
                 guard paint == nil, let cover = item.cover else { return }
                 paint = await DiscoverPainter.shared.paint(cover)
             }
+            // The TMDB match runs behind the page: it takes seconds on a cold match and
+            // minutes at worst, so the page never waits for it. Ambiguous, not found or
+            // failed matches leave the page as it was.
+            .task(id: item.id) {
+                guard tmdbDetails == nil else { return }
+                let type: TMDBMediaType = item.mediaType == .tv ? .tv : .movie
+                let request = TMDBMatchRequest(title: DoubanCatalog.searchTitle(item),
+                                               year: item.year.map(String.init), type: type)
+                guard let result = try? await TMDBClient().match(request),
+                      result.isMatched, let match = result.match else { return }
+                if let details = result.details {
+                    tmdbDetails = details
+                    tmdbSeason = details.season?.number ?? result.season ?? match.season
+                } else {
+                    let season = result.season ?? match.season
+                    tmdbDetails = try? await TMDBClient().details(type: type, id: match.id, season: season)
+                    tmdbSeason = tmdbDetails?.season?.number ?? season
+                }
+            }
     }
 
     @ViewBuilder private var page: some View {
@@ -42,6 +66,7 @@ struct DiscoverDetailView: View {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 32) {
                         identity(width: width)
+                        tmdbSections
                         discoverEpisodes
                     }.padding(.bottom, 40)
                 }
@@ -90,6 +115,9 @@ struct DiscoverDetailView: View {
         // No TMDB badge to carry the score: the Douban score rides in the facts line.
         if let rating = item.rating {
             values.append(L10n.text("Douban") + " " + rating.formatted(.number.precision(.fractionLength(1))))
+        }
+        if let tmdbRating = tmdbDetails?.rating {
+            values.append("TMDB " + tmdbRating.formatted(.number.precision(.fractionLength(1))))
         }
         return values.filter { !$0.isEmpty }.joined(separator: " · ")
     }
@@ -166,10 +194,58 @@ struct DiscoverDetailView: View {
         sources?.stop()
     }
 
+    /// The TMDB sections for the matched title, between the identity and the episodes.
+    /// Nothing renders until the match lands.
+    @ViewBuilder private var tmdbSections: some View {
+        if let tmdb = tmdbDetails {
+            VStack(alignment: .leading, spacing: 32) {
+                if !tmdb.overview.isEmpty {
+                    Text(tmdb.overview)
+                        .font(.body)
+                        .padding(.horizontal, 16)
+                }
+                if !tmdb.cast.isEmpty {
+                    TMDBPersonRail(title: L10n.text("Cast"), people: tmdb.cast, headingSize: DiscoverLayout.heading)
+                }
+                if !tmdb.stills.isEmpty {
+                    TMDBStillsRail(title: L10n.text("Stills"), stills: tmdb.stills, headingSize: DiscoverLayout.heading)
+                }
+                if !tmdb.recommendations.isEmpty {
+                    TMDBCardRail(title: L10n.text("You May Like"), cards: tmdb.recommendations, headingSize: DiscoverLayout.heading)
+                }
+            }
+        }
+    }
+
+    /// The season picker inside the episodes: the matched title's seasons. Picking one loads
+    /// that season's TMDB episodes and switches the source search to it.
+    private func tmdbSeasonControl() -> AnyView? {
+        guard let tmdb = tmdbDetails, !tmdb.seasons.isEmpty else { return nil }
+        return AnyView(TMDBSeasonPicker(seasons: tmdb.seasons, selected: tmdbSeason) { number in
+            Task { await reloadTMDBSeason(number) }
+        })
+    }
+
+    private func reloadTMDBSeason(_ number: Int) async {
+        guard let tmdb = tmdbDetails else { return }
+        seasonNumber = number
+        tmdbSeason = number
+        if let details = try? await TMDBClient().details(type: tmdb.mediaType, id: tmdb.id, season: number) {
+            tmdbDetails = details
+        }
+    }
+
     @ViewBuilder private var discoverEpisodes: some View {
         if let sources {
             DiscoverSourceEpisodes(sources: sources, item: item, appColorScheme: appColorScheme, selectedSeason: $seasonNumber,
-                                   seasonControl: { _ in nil }) { _ in EmptyView() }
+                                   seasonControl: { _ in tmdbSeasonControl() }) { season in
+                // The matched season's episodes, as the catalog fallback: they show while the
+                // sources are still searching, and when no source has the title at all.
+                if let tmdb = tmdbDetails, let detail = tmdb.season,
+                   season == nil || season == detail.number {
+                    TMDBEpisodeRows(season: detail)
+                }
+            }
         } else {
             // No subscription: the title still shows, and the page says what it needs.
             VStack(alignment: .leading, spacing: 12) {
@@ -325,7 +401,7 @@ struct DiscoverDetailView: View {
 }
 
 /// One episode section uses source playback when available and catalog episodes while it searches.
-/// There are no catalog episodes here (they are TMDB seasons): the fallback is empty until the Worker lands.
+/// The catalog episodes are the matched TMDB season's episodes (see `DiscoverDetailView`).
 private struct DiscoverSourceEpisodes<CatalogEpisodes: View>: View {
     @Environment(Store.self) private var store
     let sources: DiscoverSources
@@ -509,6 +585,35 @@ private struct DiscoverSourcePicker: View {
             }
         } else if sources.matches.isEmpty {
             Text(L10n.text("None of your sources has this title.")).foregroundStyle(.secondary)
+        }
+    }
+}
+
+/// The season picker inside the episodes: a menu of the matched title's seasons.
+private struct TMDBSeasonPicker: View {
+    let seasons: [TMDBSeasonSummary]
+    let selected: Int?
+    let onSelect: (Int) -> Void
+
+    var body: some View {
+        let current = seasons.first { $0.number == selected } ?? seasons.first
+        Menu {
+            ForEach(seasons) { season in
+                Button {
+                    onSelect(season.number)
+                } label: {
+                    HStack {
+                        Text(season.name)
+                        if season.number == selected { Image(systemName: "checkmark") }
+                    }
+                }
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Text(current?.name ?? "")
+                Image(systemName: "chevron.up.chevron.down")
+            }
+            .font(.subheadline)
         }
     }
 }

@@ -1143,6 +1143,15 @@
 "Look Up Titles on TMDB" = "TMDB で作品を検索";
 "Shows cast, artwork and episode details from TMDB on video pages. Sends the video's title, its details from the source and the source's name to Yingxia's lookup service, never your accounts or subscription addresses." = "動画のページに TMDB のキャスト、アートワーク、エピソード情報を表示します。動画のタイトル、ソースの説明とエピソード名、ソース名をHAo Movieの検索サービスに送信します。アカウントや購読先アドレスは送信しません。";
 "You May Like" = "あなたへのおすすめ";
+"Source Videos" = "ソース動画";
+"Trending Searches" = "人気の検索";
+"TMDB Worker" = "TMDB Worker";
+"Worker Address" = "Worker アドレス";
+"Known For" = "代表作";
+"Reset to Default" = "デフォルトに戻す";
+"Current Address" = "現在のアドレス";
+"That address isn't valid. Use an https address like the default." = "そのアドレスは無効です。デフォルトのような https アドレスを使ってください。";
+"TMDB details, search and Discover shelves come from this Worker. Leave it blank to use the default." = "TMDB の詳細、検索、Discover の棚はこの Worker から取得します。空欄の場合はデフォルトを使います。";
 
 /* Short-drama sources */
 "Xifan" = "Xifan";

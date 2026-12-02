@@ -4,11 +4,11 @@ import SwiftUI
 /// a horizontal rail of covers under it. Tapping a title opens its title page, which searches the
 /// viewer's sources for it.
 ///
-/// Only the Douban section is rendered: every other section on Yingxia's Discover page (Featured Titles,
-/// Following Calendar, the airing calendars, the TMDB shelves, collections, people, networks, genres,
-/// rankings, studios) is TMDB data served by Yingxia's lookup service, and HAo Movie has no TMDB lookup
-/// yet — the TMDB Worker is not deployed. Those sections stay in `DiscoverSection` so Edit Layout and the
-/// page structure are ready when the Worker lands; until then they render nothing.
+/// The TMDB shelves (Featured, Trending, In Theaters, On the Air, Animation, Top Rated, People,
+/// Networks, Film Studios) render from the TMDB Worker (`TMDBClient`); a shelf stays hidden until
+/// its feed loads, and a failed feed leaves only the retry button. Following Calendar, the airing
+/// calendars, Browse by Genre and Featured Collections have no Worker endpoint yet, so they stay
+/// in `DiscoverSection` but render nothing.
 struct DiscoverView: View {
     @Environment(Store.self) private var store
     @State private var model = DiscoverModel()
@@ -26,7 +26,7 @@ struct DiscoverView: View {
                 ForEach(DiscoverSection.allCases.filter(visible)) { section in
                     sectionView(section)
                 }
-                if !model.failures.isEmpty {
+                if !model.failures.isEmpty || !model.tmdbFailures.isEmpty {
                     Button { Task { await model.load(refresh: true) } } label: {
                         Label(L10n.text("Some lists couldn't load. Try again."), systemImage: "arrow.clockwise")
                             #if !os(tvOS)
@@ -40,7 +40,7 @@ struct DiscoverView: View {
                     #endif
                     .accessibilityIdentifier("discover.retry")
                 }
-                if !model.loading, model.loaded, model.items.values.allSatisfy({ $0.isEmpty }) {
+                if !model.loading, model.loaded, model.isEmpty {
                     EmptyResults(symbol: "film", title: L10n.text("No Titles Available"), message: L10n.text("Please try again later."),
                                  action: model.failures.isEmpty ? L10n.text("Try Again") : nil) { Task { await model.load(refresh: true) } }
                 }
@@ -82,8 +82,8 @@ struct DiscoverView: View {
         .sheet(isPresented: $editing) {
             NavigationStack {
                 Form {
-                    // Only the sections the page can render are listed: the TMDB sections join
-                    // when the Worker serves them.
+                    // Only the sections the page can render are listed; Following, the airing
+                    // calendars, Browse by Genre and Featured Collections still wait on the Worker.
                     ForEach(DiscoverSection.allCases.filter(\.isAvailable)) { section in
                         Toggle(section.title, isOn: shown(section))
                             #if !os(tvOS)
@@ -112,8 +112,128 @@ struct DiscoverView: View {
     }
 
     @ViewBuilder private func sectionView(_ section: DiscoverSection) -> some View {
-        if section == .douban { doubanShelves }
-        // Every other section renders TMDB data through the Worker (not deployed): it shows nothing until then.
+        switch section {
+        case .douban: doubanShelves
+        case .hero: tmdbShelf(feed: "featured", title: section.title)
+        case .trending: tmdbShelf(feed: "trending", title: section.title)
+        case .nowPlaying: tmdbShelf(feed: "nowPlaying", title: section.title)
+        case .onTheAir: tmdbShelf(feed: "onTheAir", title: section.title)
+        case .animation: tmdbShelf(feed: "animation", title: section.title)
+        case .rankings: rankingsShelves
+        case .people: peopleShelf
+        case .networks: brandsShelf(brands: model.collections?.networks ?? [], title: section.title)
+        case .companies: brandsShelf(brands: model.collections?.companies ?? [], title: section.title)
+        case .following, .airingAnime, .airingSeries, .genres, .collections:
+            // No Worker endpoint serves these yet.
+            EmptyView()
+        }
+    }
+
+    /// One TMDB catalog feed as a shelf, drawn like a Douban shelf: a heading that opens the
+    /// whole list, a rail of covers under it. Hidden until its feed loads.
+    @ViewBuilder private func tmdbShelf(feed: String, title: String) -> some View {
+        let cards = model.tmdb[feed] ?? []
+        if !cards.isEmpty {
+            VStack(alignment: .leading, spacing: 0) {
+                #if os(tvOS)
+                sectionHeading(title)
+                LazyVGrid(columns: Self.gridColumns, spacing: Self.gridRowSpacing) {
+                    ForEach(cards) { card in
+                        RouteLink { TMDBDetailView(type: card.mediaType, id: card.id) } label: { TMDBTile(card: card) }
+                            .cardButton()
+                            .accessibilityIdentifier("discover.tmdb.\(feed).\(card.id)")
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                #else
+                moreHeading(title, identifier: "discover.more.tmdb.\(feed)") {
+                    TMDBCatalogListView(feed: feed, title: title)
+                }
+                DiscoverRail(arrowCenter: 87) {
+                    LazyHStack(alignment: .top, spacing: DiscoverLayout.spacing) {
+                        ForEach(cards) { card in
+                            RouteLink { TMDBDetailView(type: card.mediaType, id: card.id) } label: {
+                                TMDBTile(card: card).frame(width: DiscoverLayout.posterWidth)
+                            }
+                            .tmdbCardButton()
+                            .accessibilityIdentifier("discover.tmdb.\(feed).\(card.id)")
+                        }
+                    }.padding(.horizontal, DiscoverLayout.gutter)
+                }
+                #endif
+            }
+        }
+    }
+
+    /// Top Rated renders as two shelves: movies and TV, each with its own heading.
+    private var rankingsShelves: some View {
+        VStack(alignment: .leading, spacing: 32) {
+            tmdbShelf(feed: "topMovies", title: L10n.text("Top Rated Movies"))
+            tmdbShelf(feed: "topTelevision", title: L10n.text("Top Rated TV Shows"))
+        }
+    }
+
+    /// The collections' people as a rail of round portraits. Tapping one opens their page.
+    @ViewBuilder private var peopleShelf: some View {
+        let people = model.collections?.people ?? []
+        if !people.isEmpty {
+            VStack(alignment: .leading, spacing: 0) {
+                #if os(tvOS)
+                sectionHeading(DiscoverSection.people.title)
+                LazyVGrid(columns: Array(repeating: GridItem(.fixed(DiscoverLayout.personWidth), spacing: 55, alignment: .top), count: 6), spacing: 66) {
+                    ForEach(people) { person in
+                        RouteLink { TMDBPersonView(personId: person.id) } label: { TMDBPersonCell(person: person) }
+                            .cardButton()
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                #else
+                sectionHeading(DiscoverSection.people.title)
+                DiscoverRail {
+                    LazyHStack(alignment: .top, spacing: DiscoverLayout.spacing) {
+                        ForEach(people) { person in
+                            RouteLink { TMDBPersonView(personId: person.id) } label: {
+                                TMDBPersonCell(person: person)
+                            }
+                            .tmdbCardButton()
+                            .accessibilityIdentifier("discover.tmdb.people.\(person.id)")
+                        }
+                    }.padding(.horizontal, DiscoverLayout.gutter)
+                }
+                #endif
+            }
+        }
+    }
+
+    /// A network or studio list as a rail of logos. Tapping one opens its catalog list.
+    @ViewBuilder private func brandsShelf(brands: [TMDBBrand], title: String) -> some View {
+        if !brands.isEmpty {
+            VStack(alignment: .leading, spacing: 0) {
+                #if os(tvOS)
+                sectionHeading(title)
+                LazyVGrid(columns: Array(repeating: GridItem(.fixed(DiscoverLayout.landscapeWidth), spacing: 55, alignment: .top), count: 6), spacing: 66) {
+                    ForEach(brands) { brand in
+                        RouteLink { TMDBCatalogListView(feed: brand.feed, title: brand.name) } label: { TMDBBrandCell(brand: brand) }
+                            .cardButton()
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                #else
+                sectionHeading(title)
+                DiscoverRail {
+                    LazyHStack(alignment: .top, spacing: DiscoverLayout.spacing) {
+                        ForEach(brands) { brand in
+                            RouteLink { TMDBCatalogListView(feed: brand.feed, title: brand.name) } label: {
+                                TMDBBrandCell(brand: brand)
+                            }
+                            .tmdbCardButton()
+                            .accessibilityIdentifier("discover.tmdb.brands.\(brand.feed)")
+                        }
+                    }.padding(.horizontal, DiscoverLayout.gutter)
+                }
+                #endif
+            }
+        }
     }
 
     #if !os(tvOS)
@@ -195,19 +315,36 @@ struct DiscoverView: View {
     }
 }
 
-/// Douban's five hot lists, loaded in parallel. Loaded lists stay while
+/// Douban's five hot lists plus the TMDB shelves, loaded in parallel. Loaded lists stay while
 /// a refresh runs, so the page does not flash empty.
 @MainActor @Observable
 final class DiscoverModel {
     private(set) var items: [DoubanCatalog.Feed: [DoubanCatalog.Item]] = [:]
     private(set) var failures: [DoubanCatalog.Feed: String] = [:]
+    /// TMDB catalog feeds, keyed by feed name (`featured`, `trending`, …).
+    private(set) var tmdb: [String: [TMDBCard]] = [:]
+    /// People, networks and companies from `/v1/catalog/collections`.
+    private(set) var collections: TMDBCollections?
+    /// TMDB feed names (or `"collections"`) whose last load failed.
+    private(set) var tmdbFailures: Set<String> = []
     private(set) var loading = false
     private(set) var loaded = false
+
+    /// The catalog feeds behind the TMDB shelves.
+    static let tmdbFeeds = ["featured", "trending", "nowPlaying", "onTheAir", "animation", "topMovies", "topTelevision"]
+
+    /// True when every list on the page is empty (Douban and TMDB alike).
+    var isEmpty: Bool {
+        guard items.values.allSatisfy(\.isEmpty), tmdb.values.allSatisfy(\.isEmpty) else { return false }
+        guard let collections else { return true }
+        return collections.people.isEmpty && collections.networks.isEmpty && collections.companies.isEmpty
+    }
 
     func load(feeds: [DoubanCatalog.Feed]? = nil, refresh: Bool = false) async {
         if loaded, !refresh, feeds == nil { return }
         let wanted = feeds ?? DoubanCatalog.Feed.allCases.filter { refresh || items[$0] == nil }
-        guard !wanted.isEmpty else { return }
+        let loadTMDB = refresh || tmdb.isEmpty || collections == nil
+        guard !wanted.isEmpty || loadTMDB else { return }
         loading = true
         defer { loading = false }
         await withTaskGroup(of: (DoubanCatalog.Feed, [DoubanCatalog.Item]?).self) { group in
@@ -223,6 +360,27 @@ final class DiscoverModel {
                 }
             }
         }
+        if loadTMDB {
+            await withTaskGroup(of: (String, TMDBCatalogPage?).self) { group in
+                for feed in Self.tmdbFeeds {
+                    group.addTask { (feed, try? await TMDBClient().catalog(feed: feed)) }
+                }
+                for await (feed, page) in group {
+                    if let page {
+                        tmdb[feed] = page.items
+                        tmdbFailures.remove(feed)
+                    } else if tmdb[feed] == nil {
+                        tmdbFailures.insert(feed)
+                    }
+                }
+            }
+            if let loadedCollections = try? await TMDBClient().collections() {
+                collections = loadedCollections
+                tmdbFailures.remove("collections")
+            } else if collections == nil {
+                tmdbFailures.insert("collections")
+            }
+        }
         loaded = true
     }
 }
@@ -230,9 +388,17 @@ final class DiscoverModel {
 private enum DiscoverSection: String, CaseIterable, Identifiable {
     case hero, following, airingAnime, airingSeries, douban, nowPlaying, onTheAir, trending, collections, animation, people, networks, genres, rankings, companies
     var id: String { rawValue }
-    /// Only `.douban` can render today: the rest need the TMDB Worker. Edit Layout lists only
-    /// the sections the page can render, so no toggle there does nothing.
-    var isAvailable: Bool { self == .douban }
+    /// The sections the page can render: Douban plus the TMDB-backed shelves. Following,
+    /// the airing calendars, Browse by Genre and Featured Collections have no Worker
+    /// endpoint yet, so Edit Layout hides them — no toggle there does nothing.
+    var isAvailable: Bool {
+        switch self {
+        case .douban, .hero, .trending, .nowPlaying, .onTheAir, .animation, .rankings, .people, .networks, .companies:
+            return true
+        case .following, .airingAnime, .airingSeries, .genres, .collections:
+            return false
+        }
+    }
     var title: String {
         switch self {
         case .hero: L10n.text("Featured Titles")
@@ -280,6 +446,84 @@ private struct DoubanTile: View {
         }
         .accessibilityElement(children: .combine)
         #endif
+    }
+}
+
+/// A TMDB title as Discover draws its covers: the same frame as a Douban tile, with the year
+/// and TMDB score under it.
+private struct TMDBTile: View {
+    let card: TMDBCard
+
+    var body: some View {
+        #if os(tvOS)
+        VStack(spacing: 5) {
+            PosterImage(url: card.poster).frame(width: DiscoverLayout.posterWidth, height: DiscoverLayout.posterWidth * 1.5)
+            VStack(spacing: 0) {
+                Text(card.name).font(.system(size: DiscoverLayout.caption))
+                Text(caption.isEmpty ? " " : caption).font(.system(size: DiscoverLayout.secondary, weight: .medium)).foregroundStyle(.white.opacity(0.5))
+            }.lineLimit(1).cardCaption()
+        }.frame(width: DiscoverLayout.posterWidth)
+        #else
+        VStack(alignment: .leading, spacing: 0) {
+            Color.clear.aspectRatio(2.0 / 3, contentMode: .fit)
+                .overlay { PosterImage(url: card.poster) }
+                .posterClip(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.primary.opacity(0.1), lineWidth: 0.5) }
+            VStack(alignment: .leading, spacing: 1) {
+                Text(card.name).font(.system(size: DiscoverLayout.caption)).lineLimit(1)
+                Text(caption).lineLimit(1)
+                    .font(.system(size: DiscoverLayout.secondary, design: .rounded)).foregroundStyle(.primary.opacity(0.56))
+            }.frame(maxWidth: .infinity, alignment: .leading).frame(height: DiscoverLayout.captionHeight)
+        }
+        .accessibilityElement(children: .combine)
+        #endif
+    }
+
+    private var caption: String {
+        var parts: [String] = []
+        if let year = card.year { parts.append(String(year)) }
+        if let rating = card.rating { parts.append("TMDB " + String(format: "%.1f", rating)) }
+        return parts.joined(separator: " · ")
+    }
+}
+
+/// One person in the People shelf: round portrait, name under it.
+private struct TMDBPersonCell: View {
+    let person: TMDBPersonCard
+
+    var body: some View {
+        VStack(spacing: 5) {
+            PosterImage(url: person.profile)
+                .frame(width: DiscoverLayout.personWidth, height: DiscoverLayout.personWidth)
+                .clipShape(.circle)
+            Text(person.name)
+                .font(.system(size: DiscoverLayout.caption))
+                .lineLimit(1)
+                .frame(width: DiscoverLayout.personWidth)
+        }
+        .frame(width: DiscoverLayout.personWidth)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// One network or studio in its shelf: logo, name under it.
+private struct TMDBBrandCell: View {
+    let brand: TMDBBrand
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            PosterImage(url: brand.logo, symbol: "building.2")
+                .frame(width: DiscoverLayout.landscapeWidth, height: DiscoverLayout.landscapeWidth * 9 / 16)
+                .posterClip(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.primary.opacity(0.1), lineWidth: 0.5) }
+            Text(brand.name)
+                .font(.system(size: DiscoverLayout.caption))
+                .lineLimit(1)
+                .frame(width: DiscoverLayout.landscapeWidth, alignment: .leading)
+                .padding(.top, 6)
+        }
+        .frame(width: DiscoverLayout.landscapeWidth)
+        .accessibilityElement(children: .combine)
     }
 }
 
