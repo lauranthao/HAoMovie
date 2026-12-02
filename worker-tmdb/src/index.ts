@@ -499,6 +499,9 @@ async function searchCatalog(request: Request, env: Env): Promise<Response> {
   try {
     return Response.json(await (input.mode === "profile" ? catalogPerson(new TMDB(env.TMDB_TOKEN), input.personID!, language) : catalogSearch(new TMDB(env.TMDB_TOKEN), input, language)), { headers: { "cache-control": "private, max-age=300" } });
   } catch (error) {
+    // catalogPerson throws "Person unavailable" for a missing id or adult
+    // content; API.md promises 400 for that case, upstream errors stay 502.
+    if ((error as Error).message === "Person unavailable") return Response.json({ error: "Person unavailable" }, { status: 400 });
     return Response.json({ error: (error as Error).message.slice(0, 200) }, { status: 502 });
   }
 }
