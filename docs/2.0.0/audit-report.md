@@ -512,7 +512,7 @@ README 其余核对（属实，不再展开）：build 11 的搜索页去渐变�
 | 直播稳定性优化 | 🔧 开发中 | 改：`Sources/HAoMovie/App/LiveView.swift`（L2：频道列表无缓存）、`TVCore/LiveRepair.swift`、`LiveReopen.swift`；播放失败自动尝试备用线路已实现 |
 | 节目搜索 | ❌ 暂未实现 | 频道内搜索已有；节目单搜索需先核对现状（未验证） |
 | 下载后台会话（H1） | ✅ 已决定：保留现状（D10 选项 A，Phase 4） | `Sources/HAoMovie/TVCore/Downloads.swift` 的 `onStart` 注释写明决定；前台 URLSession + `onStart` 后台任务 + iOS 26 continued-processing；真后台会话保不住续期/代理/救援状态，改动等于下载引擎重写，留待下载引擎 v2 一腿；连带 H2（无 Range 从零重下）、H3（续期分片表变了全删） |
-| 订阅测速（M1） | ❌ 暂未实现 | 新增测速入口；见决策 D6；现状只有 `SourceHealth` 被动耗时统计 |
+| 订阅测速（M1） | ✅ 已完成并测试（D6 已定，chen 2026-12-02 “都做”） | `TVCore/SourceSpeedTest.swift`：取订阅文档记延迟（首 1MB）+ Range 取 256KB 估吞吐；一次一个、可取消、单次 10 秒超时；成功进 `SourceHealth` EMA，超时不记失败，HTTP 错误记一次失败；入口在设置 → 订阅管理（每行测速 + 全部测速，行内显示延迟/KB/s/上次测速） |
 
 **验收**：使用真实视频和直播源测试，不允许只使用模拟数据；每种格式有真实兼容结论。
 
@@ -578,7 +578,7 @@ README 其余核对（属实，不再展开）：build 11 的搜索页去渐变�
 - 现状：95 个文件有条件编译，但工程只有 iOS target；macOS 分支有未验证死代码（LocalJarHost 无定义，§6.7 B3）。执行书说"保留现有多平台架构""iOS 优先"。等 chen 定：2.0 是否加 macOS/tvOS target 并真编译验证。
 
 **D6. 订阅测速：做不做**
-- 现状不存在（M1），只有 `SourceHealth` 被动耗时统计；执行书 P1 要求补。等 chen 定优先级。
+- ✅ 已定：做（chen 2026-12-02 “都做”），见 `TVCore/SourceSpeedTest.swift` 与上表 M1 行。
 
 **D7. 硬编码厂商密钥（FnOS/Tianyi/Xunlei，S1–S4）：接受现状记录在案，还是排期移出源码**
 - 规则说密钥绝不许写进客户端源码，但现状是映匣移植的厂商共用客户端 secret 已在源码里且仓库已公开。泄露后果限于冒充该厂商官方客户端签名，不涉及 chen 个人账号。等 chen 定。

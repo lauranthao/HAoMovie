@@ -53,6 +53,7 @@ struct FormLink<Destination: View>: View {
     var tint: Color = .gray
     let title: String
     var value: String? = nil
+    var subtitle: String? = nil
     var warning = false
     @ViewBuilder var destination: () -> Destination
     var body: some View {
@@ -61,14 +62,14 @@ struct FormLink<Destination: View>: View {
             // One line, as in the Settings app: the title keeps its width and a long value is cut
             // short; LabeledContent dropped the value under the title instead.
             HStack(spacing: 8) {
-                FormLabel(symbol: symbol, tint: tint, title: title).lineLimit(1).layoutPriority(1)
+                FormLabel(symbol: symbol, tint: tint, title: title, subtitle: subtitle).lineLimit(1).layoutPriority(1)
                 Spacer(minLength: 0)
                 if let value, !value.isEmpty { valueText(value) }
             }
             #else
             LabeledContent {
                 if let value, !value.isEmpty { valueText(value) }
-            } label: { FormLabel(symbol: symbol, tint: tint, title: title) }
+            } label: { FormLabel(symbol: symbol, tint: tint, title: title, subtitle: subtitle) }
             #endif
         }
     }

@@ -2453,3 +2453,11 @@
 "1980s" = "1980s";
 "Before 1980" = "Before 1980";
 "History" = "History";
+"Test Speed" = "Test Speed";
+"Test All" = "Test All";
+"Timed out" = "Timed out";
+"Unreachable" = "Unreachable";
+"HTTP %lld" = "HTTP %lld";
+"%lld ms" = "%lld ms";
+"%lld KB/s" = "%lld KB/s";
+"%.1f MB/s" = "%.1f MB/s";

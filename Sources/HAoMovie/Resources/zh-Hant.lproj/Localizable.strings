@@ -2459,3 +2459,11 @@
 "1980s" = "1980年代";
 "Before 1980" = "1980年之前";
 "History" = "歷史";
+"Test Speed" = "測速";
+"Test All" = "全部測速";
+"Timed out" = "逾時";
+"Unreachable" = "無法連接";
+"HTTP %lld" = "HTTP %lld";
+"%lld ms" = "%lld 毫秒";
+"%lld KB/s" = "%lld KB/s";
+"%.1f MB/s" = "%.1f MB/s";

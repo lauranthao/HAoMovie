@@ -250,6 +250,8 @@ struct FormSettingsView: View {
     @State private var editingLive = false
     /// A subscription its menu asked to remove, waiting for the confirmation.
     @State private var removingSubscription: SubscriptionEntry?
+    /// The last speed-test result per subscription, and the probe in flight, if any.
+    @State private var speedTests = SpeedTestStore()
     /// A source list, LX Music source or live plugin its menu asked to remove, waiting for the confirmation.
     @State private var searchQuery = ""
     @State private var searching = false
@@ -265,6 +267,43 @@ struct FormSettingsView: View {
         (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String).flatMap { $0.isEmpty ? nil : L10n.text("Version %@", $0) }
     }
 
+    /// One speed probe for a subscription, cancelling any probe in flight.
+    private func test(_ entry: SubscriptionEntry) {
+        speedTests.test(entry, sites: store.documents[entry.address]?.sites ?? [])
+    }
+
+    /// Probes every subscription in order, one at a time.
+    private func testAll() {
+        speedTests.testAll(store.subscriptions.map { ($0, store.documents[$0.address]?.sites ?? []) })
+    }
+
+    /// The row's second line: latency, throughput and when it was measured; a failed probe
+    /// shows its failure instead. Nil until the subscription has been tested.
+    private func speedSubtitle(_ entry: SubscriptionEntry) -> String? {
+        guard let record = speedTests.record(for: entry.address) else { return nil }
+        let time = record.measuredAt.formatted(date: .omitted, time: .shortened)
+        if let failure = record.failure { return "\(failure) · \(time)" }
+        guard let latency = record.latency else { return time }
+        let speed = SourceSpeedTest.formatLatency(latency)
+        if let kbps = record.throughputKBps { return "\(speed) · \(SourceSpeedTest.formatThroughput(kbps)) · \(time)" }
+        return "\(speed) · \(time)"
+    }
+
+    /// The row's speed button: a gauge, or a spinner while this subscription is being probed.
+    @ViewBuilder
+    private func speedButton(_ entry: SubscriptionEntry) -> some View {
+        if speedTests.runningAddress == entry.address {
+            ProgressView().appControlSize(.small)
+        } else {
+            Button { test(entry) } label: {
+                Image(systemName: "speedometer").font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(L10n.text("Test Speed"))
+            .accessibilityIdentifier("settings.speedTest")
+        }
+    }
+
     var body: some View {
         @Bindable var store = store
         let trimmedQuery = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -278,10 +317,14 @@ struct FormSettingsView: View {
             Section {
                 ForEach(store.subscriptions) { entry in
                     let failure = store.subscriptionErrors[entry.address]
-                    FormLink(symbol: failure == nil ? "list.bullet.rectangle.fill" : "exclamationmark.triangle.fill",
-                             tint: failure != nil ? .orange : entry.enabled ? .blue : .gray,
-                             title: entry.title, value: store.subscriptionValue(entry), warning: failure != nil) {
-                        SubscriptionDetailView(entry: entry)
+                    HStack(spacing: 4) {
+                        FormLink(symbol: failure == nil ? "list.bullet.rectangle.fill" : "exclamationmark.triangle.fill",
+                                 tint: failure != nil ? .orange : entry.enabled ? .blue : .gray,
+                                 title: entry.title, value: store.subscriptionValue(entry),
+                                 subtitle: speedSubtitle(entry), warning: failure != nil) {
+                            SubscriptionDetailView(entry: entry)
+                        }
+                        speedButton(entry)
                     }
                     // Removing one no longer means finding Remove at the bottom of its page (#669): its menu, a long
                     // press or a right click on the Mac. Not a swipe: these rows wear the app's own fill, which a
@@ -377,14 +420,39 @@ struct FormSettingsView: View {
                         ProgressView().appControlSize(.small)
                     } else if !store.subscriptions.isEmpty {
                         // Quiet, in the header's own grey: a page of settings has no one blue action.
-                        Button { Task { await store.refreshSubscriptions() } } label: {
-                            Label(L10n.text("Refresh All"), systemImage: "arrow.clockwise")
+                        if speedTests.isRunning {
+                            Button { speedTests.cancel() } label: {
+                                Label(L10n.text("Cancel"), systemImage: "xmark")
+                            }
+                            .font(.footnote.weight(.semibold)).textCase(nil).tint(.secondary)
+                        } else {
+                            Button { testAll() } label: {
+                                Label(L10n.text("Test All"), systemImage: "speedometer")
+                            }
+                            .font(.footnote.weight(.semibold)).textCase(nil).tint(.secondary)
+                            Button { Task { await store.refreshSubscriptions() } } label: {
+                                Label(L10n.text("Refresh All"), systemImage: "arrow.clockwise")
+                            }
+                            .font(.footnote.weight(.semibold)).textCase(nil).tint(.secondary)
+                        }
+                    }
+                }
+                #else
+                HStack {
+                    Text(L10n.text("Subscriptions"))
+                    Spacer()
+                    if speedTests.isRunning {
+                        Button { speedTests.cancel() } label: {
+                            Label(L10n.text("Cancel"), systemImage: "xmark")
+                        }
+                        .font(.footnote.weight(.semibold)).textCase(nil).tint(.secondary)
+                    } else if !store.subscriptions.isEmpty {
+                        Button { testAll() } label: {
+                            Label(L10n.text("Test All"), systemImage: "speedometer")
                         }
                         .font(.footnote.weight(.semibold)).textCase(nil).tint(.secondary)
                     }
                 }
-                #else
-                Text(L10n.text("Subscriptions"))
                 #endif
             } footer: {
                 if let message = store.importError ?? store.notice { Text(message) }
