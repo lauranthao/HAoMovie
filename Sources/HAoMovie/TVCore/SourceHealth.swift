@@ -5,7 +5,7 @@ import Observation
 /// lists mark it, until it answers again or its cooldown ends; it stays listed and opens as usual.
 /// A source is identified by its subscription and original key, so its record survives re-imports and merges.
 @MainActor @Observable public final class SourceHealth {
-    public static let shared = SourceHealth(file: URL.cachesDirectory.appending(path: "source-health.json"))
+    public static nonisolated let shared = SourceHealth(file: URL.cachesDirectory.appending(path: "source-health.json"))
 
     public enum Status: Sendable {
         /// Not asked yet, or not since its record expired.

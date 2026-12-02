@@ -184,8 +184,8 @@ struct DiscoverDetailView: View {
                 Text(HistoryFormat.status(entry)).font(.system(size: 12)).opacity(0.8)
             }
             .frame(maxWidth: .infinity).frame(height: 54)
-            .foregroundStyle(Color.white)
-            .background(Color.blue, in: Capsule())
+            .foregroundStyle(dark ? Color.black : Color.white)
+            .background(dark ? Color.white : Color.black, in: Capsule())
         }
         .buttonStyle(.plain).accessibilityIdentifier("discover.continuePlaying")
     }
@@ -206,8 +206,8 @@ struct DiscoverDetailView: View {
         } label: {
             Label(L10n.text(store.subscription == nil ? "Add Subscription" : "Search Sources"), systemImage: "magnifyingglass")
                 .font(.system(size: 15, weight: .semibold)).frame(maxWidth: .infinity).frame(height: 54)
-                .foregroundStyle(Color.white)
-                .background(Color.blue, in: Capsule())
+                .foregroundStyle(dark ? Color.black : Color.white)
+                .background(dark ? Color.white : Color.black, in: Capsule())
         }.buttonStyle(.plain).accessibilityIdentifier("discover.findSources")
     }
 

@@ -2156,7 +2156,7 @@ struct VideoDetailView: View {
             }
             .font(.headline).lineLimit(1).fixedSize().padding(.horizontal, 8)
         }
-        .controlButton(prominent: true).tint(.blue).appControlSize(.large)
+        .controlButton(prominent: true).tint(Brand.accent).appControlSize(.large)
         .focused($playFocused)
     }
     private func downloadButton(iconOnly: Bool) -> some View {
