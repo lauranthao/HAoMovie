@@ -183,8 +183,8 @@ public struct ProgramGuide: Sendable {
         return output
     }
 
-    /// The XML file inside a ZIP guide: the first `.xml` entry, or the only entry when there is
-    /// just one. The subtitle archive's directory checks (sizes, entry count, paths, bomb ratio)
+    /// The XML file inside a ZIP guide: the first `.xml` entry, or a lone entry with no extension
+    /// (a guide under a bare name). A lone readme.txt is not a guide.
     /// apply here too — a guide is untrusted bytes from a subscription address, same as subtitles.
     static func xmlFromZip(_ data: Data) throws -> Data {
         var limits = SubtitleArchive.Limits()
@@ -202,7 +202,10 @@ public struct ProgramGuide: Sendable {
             }
         }
         let xml = entries.first { ["xml", "xmltv"].contains(($0.name as NSString).pathExtension.lowercased()) }
-            ?? (entries.count == 1 ? entries[0] : nil)
+            // A lone entry with no extension is plausibly a guide under a bare name; a lone
+            // readme.txt is not — parsing it as XML would surface a parser error instead of
+            // the "holds no XML file" message.
+            ?? (entries.count == 1 && (entries[0].name as NSString).pathExtension.isEmpty ? entries[0] : nil)
         guard let xml else { throw TVError.unsupported(L10n.text("This ZIP programme guide holds no XML file.")) }
         do { return try SubtitleArchive.extract(xml, from: data, limits: limits) }
         catch { throw TVError.unsupported(L10n.text("This programme guide file is damaged.")) }

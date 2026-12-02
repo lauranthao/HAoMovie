@@ -162,7 +162,9 @@ final class ProgramGuideTests: XCTestCase {
 
     func testDayStringIsChinaDate() {
         XCTAssertEqual(ProgramGuide.dayString(midnight), "2026-11-14")
-        // 16:00 UTC is already the next day in Shanghai.
-        XCTAssertEqual(ProgramGuide.dayString(Date(timeIntervalSince1970: 1_794_585_600 - 3600)), "2026-11-14")
+        // 16:30 UTC is already 00:30 the next day in Shanghai.
+        XCTAssertEqual(ProgramGuide.dayString(midnight.addingTimeInterval(1800)), "2026-11-14")
+        // 15:00 UTC is still 23:00 on the 13th in Shanghai — the boundary, not the next day.
+        XCTAssertEqual(ProgramGuide.dayString(midnight.addingTimeInterval(-3600)), "2026-11-13")
     }
 }
