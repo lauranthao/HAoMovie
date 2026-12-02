@@ -16,6 +16,10 @@ final class TMDBClientTests: XCTestCase {
         // plain mutable statics, hence `nonisolated(unsafe)`.
         nonisolated(unsafe) static var handler: ((URLRequest) throws -> (HTTPURLResponse, Data))?
         nonisolated(unsafe) static var lastRequest: URLRequest?
+        /// The request body in either form: `URLSession.bytes(for:)` hands
+        /// the protocol an `httpBodyStream`, not `httpBody`, so reading only
+        /// `httpBody` sees nil even though the client sent a body.
+        nonisolated(unsafe) static var lastBody: Data?
 
         override class func canInit(with request: URLRequest) -> Bool { true }
         override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -27,6 +31,7 @@ final class TMDBClientTests: XCTestCase {
             }
             do {
                 Self.lastRequest = request
+                Self.lastBody = request.httpBody ?? request.httpBodyStream.map(Self.readStream)
                 let (response, data) = try handler(request)
                 client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
                 client?.urlProtocol(self, didLoad: data)
@@ -36,6 +41,19 @@ final class TMDBClientTests: XCTestCase {
             }
         }
 
+        private static func readStream(_ stream: InputStream) -> Data {
+            stream.open()
+            defer { stream.close() }
+            var data = Data()
+            var buffer = [UInt8](repeating: 0, count: 4096)
+            while stream.hasBytesAvailable {
+                let count = stream.read(&buffer, maxLength: buffer.count)
+                if count <= 0 { break }
+                data.append(buffer, count: count)
+            }
+            return data
+        }
+
         override func stopLoading() {}
     }
 
@@ -43,11 +61,13 @@ final class TMDBClientTests: XCTestCase {
         super.setUp()
         StubURLProtocol.handler = nil
         StubURLProtocol.lastRequest = nil
+        StubURLProtocol.lastBody = nil
     }
 
     override func tearDown() {
         StubURLProtocol.handler = nil
         StubURLProtocol.lastRequest = nil
+        StubURLProtocol.lastBody = nil
         super.tearDown()
     }
 
@@ -437,7 +457,7 @@ final class TMDBClientTests: XCTestCase {
         XCTAssertTrue(result.isMatched)
         XCTAssertEqual(result.match?.id, 123)
         // The client fills the request language from its own language.
-        let body = try XCTUnwrap(StubURLProtocol.lastRequest?.httpBody)
+        let body = try XCTUnwrap(StubURLProtocol.lastBody)
         let sent = try XCTUnwrap(try JSONSerialization.jsonObject(with: body) as? [String: Any])
         XCTAssertEqual(sent["language"] as? String, "zh-CN")
         XCTAssertEqual(StubURLProtocol.lastRequest?.httpMethod, "POST")
