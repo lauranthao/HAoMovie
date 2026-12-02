@@ -1090,7 +1090,7 @@ private struct SettingsTile: View {
     let subtitle: String
     var external = false
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: Layout.cardRadius, style: .continuous)
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top) {
                 Image(systemName: symbol)
@@ -1757,7 +1757,7 @@ struct DiagnosticsView: View {
                 }
             }
             .padding(.horizontal, 12).padding(.vertical, 10)
-            .background(Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 10))
+            .background(Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: Layout.controlRadius))
             ChipRow {
                 HStack(spacing: 6) {
                     levelButton("all", title: L10n.text("All Logs"), count: entries.count, color: Brand.accent)

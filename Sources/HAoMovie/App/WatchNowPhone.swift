@@ -11,6 +11,8 @@ struct WatchNowPhonePage: View {
     @State private var hero = WatchNowHeroState()
     /// Scrolled past the hero: the bar is over the app's own background again.
     @State private var pastHero = false
+    /// TMDB's featured titles, for the banner when there is nothing to continue.
+    @State private var featured: [TMDBCard] = []
 
     /// The newest titles not finished yet, for the hero.
     private var upNext: [PlaybackHistoryEntry] {
@@ -29,6 +31,11 @@ struct WatchNowPhonePage: View {
                         if !entries.isEmpty {
                             WatchNowPhoneHero(entries: entries, state: hero, width: proxy.size.width, height: heroHeight)
                                 .modifier(WatchNowPhoneTheme(state: hero))
+                        } else if !featured.isEmpty {
+                            // No unfinished title: the featured banner, as Apple TV opens on it.
+                            WatchNowFeaturedHero(cards: featured)
+                                .padding(.horizontal, DiscoverLayout.gutter)
+                                .padding(.top, 8)
                         }
                         rows
                     }
@@ -54,6 +61,11 @@ struct WatchNowPhonePage: View {
             .ignoresSafeArea(edges: entries.isEmpty ? [] : .top)
             #endif
             .task(id: entries.map(\.id)) { await hero.load(entries) }
+            .task {
+                // The featured feed loads once per page; a failed feed leaves no banner behind.
+                guard featured.isEmpty else { return }
+                featured = (try? await TMDBClient().catalog(feed: "featured"))?.items ?? []
+            }
         }
         // Over the hero the page has no title, as Discover; without one it keeps its name.
         .navigationTitle(entries.isEmpty ? L10n.text("Watch Now") : "")
@@ -97,6 +109,7 @@ struct WatchNowPhonePage: View {
             }
         }
         if sections.contains(.recommendations) { RecommendationsView(config: config, rails: true) }
+        if sections.contains(.recommendations) { WatchNowTMDBRail() }
         if sections.contains(.favorites), !store.favorites.items.isEmpty {
             WatchNowPhoneShelf(title: L10n.text("Favorites"), action: { openSection(.favorites) }) {
                 ForEach(Array(store.favorites.items.prefix(20))) { WatchNowPhoneFavorite(item: $0) }
@@ -112,6 +125,101 @@ struct WatchNowPhonePage: View {
             .id("live")
         }
     }
+}
+
+/// TMDB's featured titles as the page's banner, when there is nothing to continue: a paging
+/// 16:9 backdrop with the title and year · rating over it. Tapping one opens its title page.
+private struct WatchNowFeaturedHero: View {
+    let cards: [TMDBCard]
+    @State private var selectedID: Int?
+
+    var body: some View {
+        VStack(spacing: 8) {
+            GeometryReader { proxy in
+                let width = proxy.size.width
+                ScrollView(.horizontal) {
+                    LazyHStack(spacing: 0) {
+                        ForEach(cards) { card in
+                            RouteLink { TMDBDetailView(type: card.mediaType, id: card.id) } label: {
+                                page(card, width: width)
+                            }
+                            .buttonStyle(.plain)
+                            .id(card.id)
+                        }
+                    }
+                    .scrollTargetLayout()
+                }
+                .scrollTargetBehavior(.paging)
+                .scrollPosition(id: $selectedID)
+                .scrollIndicators(.hidden)
+                .clipShape(RoundedRectangle(cornerRadius: Layout.bannerRadius, style: .continuous))
+            }
+            .aspectRatio(16.0 / 9.0, contentMode: .fit)
+            if cards.count > 1 {
+                HStack(spacing: 6) {
+                    ForEach(cards) { card in
+                        Circle().fill(.primary.opacity(card.id == (selectedID ?? cards.first?.id) ? 1 : 0.3))
+                            .frame(width: 6, height: 6)
+                    }
+                }
+                .accessibilityHidden(true)
+            }
+        }
+        .accessibilityIdentifier("home.featured")
+    }
+
+    private func page(_ card: TMDBCard, width: CGFloat) -> some View {
+        ZStack(alignment: .bottomLeading) {
+            PosterImage(url: card.backdrop ?? card.poster)
+                .frame(width: width, height: width * 9 / 16)
+                .clipped()
+            LinearGradient(colors: [.black.opacity(0.75), .black.opacity(0.15), .clear],
+                           startPoint: .bottom, endPoint: .top)
+                .frame(width: width, height: width * 9 / 16)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(card.name).font(.system(size: 22, weight: .bold)).lineLimit(2)
+                Text(tmdbCaption(card)).font(.subheadline).opacity(0.85).lineLimit(1)
+            }
+            .foregroundStyle(.white)
+            .padding(16)
+            .frame(width: width, alignment: .leading)
+        }
+        .frame(width: width, height: width * 9 / 16)
+        .contentShape(Rectangle())
+    }
+}
+
+/// TMDB's trending titles as a rail on Watch Now, under the source recommendations:
+/// the same covers and captions as Discover's shelves. Hidden until its feed loads.
+private struct WatchNowTMDBRail: View {
+    @State private var cards: [TMDBCard] = []
+
+    var body: some View {
+        if !cards.isEmpty {
+            WatchNowPhoneShelf(title: L10n.text("Trending This Week"),
+                               route: Route { AnyView(TMDBCatalogListView(feed: "trending", title: L10n.text("Trending This Week"))) }) {
+                ForEach(cards) { card in
+                    RouteLink { TMDBDetailView(type: card.mediaType, id: card.id) } label: {
+                        WatchNowPhoneCover(title: card.name, detail: tmdbCaption(card), poster: card.poster)
+                    }
+                    .cardButton()
+                    .accessibilityIdentifier("home.trending.\(card.id)")
+                }
+            }
+            .task {
+                guard cards.isEmpty else { return }
+                cards = (try? await TMDBClient().catalog(feed: "trending"))?.items ?? []
+            }
+        }
+    }
+}
+
+/// A TMDB card's caption line: year · TMDB score, as Discover's shelves draw it.
+private func tmdbCaption(_ card: TMDBCard) -> String {
+    var parts: [String] = []
+    if let year = card.year { parts.append(String(year)) }
+    if let rating = card.rating { parts.append("TMDB " + String(format: "%.1f", rating)) }
+    return parts.joined(separator: " · ")
 }
 
 /// Dark text over a light cover and light text over a dark one, for the hero only: the rows below are on the app's own
@@ -392,8 +500,8 @@ struct WatchNowPhoneCover: View {
         VStack(alignment: .leading, spacing: 0) {
             Color.clear.aspectRatio(2.0 / 3, contentMode: .fit)
                 .overlay { PosterImage(url: poster, headers: headers) }
-                .posterClip(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.primary.opacity(0.1), lineWidth: 0.5) }
+                .posterClip(RoundedRectangle(cornerRadius: Layout.cardRadius, style: .continuous))
+                .overlay { RoundedRectangle(cornerRadius: Layout.cardRadius, style: .continuous).strokeBorder(.primary.opacity(0.1), lineWidth: 0.5) }
             WatchNowPhoneCaption(title: title, detail: detail)
         }
         .frame(width: Self.width)
@@ -419,7 +527,7 @@ struct WatchNowPhoneSkeletonRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: DiscoverLayout.spacing) {
             ForEach(0..<4, id: \.self) { _ in
-                SkeletonBlock(cornerRadius: 12)
+                SkeletonBlock(cornerRadius: Layout.cardRadius)
                     .frame(width: WatchNowPhoneCover.width, height: WatchNowPhoneCover.width * 1.5)
                     .frame(height: WatchNowPhoneCover.width * 1.5 + DiscoverLayout.captionHeight, alignment: .top)
             }
@@ -478,7 +586,7 @@ private struct WatchNowPhoneFavorite: View {
     private func plate<Art: View>(title: String, detail: String, action: @escaping () -> Void, @ViewBuilder art: () -> Art) -> some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 0) {
-                RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.primary.opacity(0.08))
+                RoundedRectangle(cornerRadius: Layout.cardRadius, style: .continuous).fill(.primary.opacity(0.08))
                     .aspectRatio(2.0 / 3, contentMode: .fit)
                     .overlay { art() }
                 WatchNowPhoneCaption(title: title, detail: detail)

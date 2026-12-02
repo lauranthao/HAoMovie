@@ -2444,3 +2444,18 @@
 "Search channels and programmes" = "チャンネルと番組を検索";
 "Check your connection and try again." = "接続を確認して、もう一度お試しください。";
 "This file's format can't be played on this device. Try another line." = "このファイル形式はこのデバイスでは再生できません。別の回線をお試しください。";
+
+/* Phase 4: Browse filters, era presets, download retry */
+"Sort" = "並び替え";
+"Most Popular" = "人気順";
+"Top Rated" = "高評価順";
+"Oldest" = "古い順";
+"No titles match these filters." = "条件に合うタイトルがありません。";
+"Retry Failed" = "失敗分を再試行";
+"2020s" = "2020年代";
+"2010s" = "2010年代";
+"2000s" = "2000年代";
+"1990s" = "1990年代";
+"1980s" = "1980年代";
+"Before 1980" = "1980年以前";
+"History" = "歴史";

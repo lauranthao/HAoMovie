@@ -141,10 +141,15 @@ struct DownloadsView: View {
     /// The queue as Safari's downloads list: one grouped box of rows, with quiet text controls above it.
     private func queue(_ pending: [DownloadItem]) -> some View {
         let paused = pending.filter { $0.status == .paused || $0.status == .failed }
+        let failed = pending.filter { $0.status == .failed }
+        let progress = DownloadQueueProgress.summarize(pending.map { ($0.received, $0.expected) })
         return VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(L10n.text("Caching")).font(.title3.weight(.semibold))
                 Text("\(pending.count)").font(.subheadline).monospacedDigit().foregroundStyle(.secondary)
+                if progress.expected != nil {
+                    Text(progress.text).font(.subheadline).monospacedDigit().foregroundStyle(.secondary).lineLimit(1)
+                }
                 Spacer(minLength: 12)
                 Menu {
                     Picker(L10n.text("At a Time"), selection: Binding(get: { library.simultaneous }, set: { library.simultaneous = $0 })) {
@@ -156,6 +161,10 @@ struct DownloadsView: View {
                 }
                 .menuStyle(.button).buttonStyle(.borderless).fixedSize()
                 Divider().frame(height: 12)
+                if !failed.isEmpty {
+                    Button(L10n.text("Retry Failed")) { for item in failed { library.resume(item.id) } }.buttonStyle(.borderless)
+                    Divider().frame(height: 12)
+                }
                 if paused.count == pending.count {
                     Button(L10n.text("Resume All")) { library.resumeAll() }.buttonStyle(.borderless)
                 } else {
@@ -170,17 +179,27 @@ struct DownloadsView: View {
                     QueueRow(item: item, rate: library.rates[item.id], position: queuePosition(item, in: pending))
                 }
             }
-            .background(Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.primary.opacity(0.07)) }
+            .background(Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: Layout.controlRadius, style: .continuous))
+            .overlay { RoundedRectangle(cornerRadius: Layout.controlRadius, style: .continuous).strokeBorder(Color.primary.opacity(0.07)) }
         }
     }
     #else
     private func queue(_ pending: [DownloadItem]) -> some View {
         let paused = pending.filter { $0.status == .paused || $0.status == .failed }
+        let failed = pending.filter { $0.status == .failed }
+        let progress = DownloadQueueProgress.summarize(pending.map { ($0.received, $0.expected) })
         return VStack(alignment: .leading, spacing: Layout.headerSpacing) {
             HStack(alignment: .center, spacing: 12) {
                 SectionHeader(title: L10n.text("Caching")).fixedSize().layoutPriority(1)
                 Text("\(pending.count)").font(.headline).monospacedDigit().foregroundStyle(.secondary)
+                if progress.expected != nil {
+                    // The full "45% · 1.2 GB of 3.0 GB" when it fits, else just the percent.
+                    ViewThatFits(in: .horizontal) {
+                        Text(progress.text).fixedSize()
+                        Text(progress.percentText).fixedSize()
+                    }
+                    .font(.subheadline).monospacedDigit().foregroundStyle(.secondary).lineLimit(1)
+                }
                 Spacer(minLength: 12)
                 Menu {
                     Picker(L10n.text("At a Time"), selection: Binding(get: { library.simultaneous }, set: { library.simultaneous = $0 })) {
@@ -190,6 +209,9 @@ struct DownloadsView: View {
                     FittingLabel(title: L10n.text("%lld at a time", library.simultaneous), symbol: "square.stack.3d.down.right")
                 }
                 .controlButton()
+                if !failed.isEmpty {
+                    Button { for item in failed { library.resume(item.id) } } label: { FittingLabel(title: L10n.text("Retry Failed"), symbol: "arrow.clockwise") }.controlButton()
+                }
                 if paused.count == pending.count {
                     Button { library.resumeAll() } label: { FittingLabel(title: L10n.text("Resume All"), symbol: "play.fill") }.controlButton()
                 } else {
@@ -1430,3 +1452,30 @@ extension View {
     }
 }
 #endif
+
+/// The queue's overall progress, for the section header: the bytes received and
+/// expected across the pending items, and the fraction. Items with no expected
+/// size yet count their received bytes toward the numerator only, so the
+/// percent never reads from an unknown total.
+struct DownloadQueueProgress: Equatable {
+    let received: Int64
+    let expected: Int64?
+    let fraction: Double
+
+    static func summarize(_ sizes: [(received: Int64, expected: Int64?)]) -> DownloadQueueProgress {
+        let received = sizes.reduce(Int64(0)) { $0 + $1.received }
+        let known = sizes.compactMap(\.expected)
+        let expected = known.isEmpty ? nil : known.reduce(Int64(0), +)
+        let fraction = expected.map { $0 > 0 ? Double(received) / Double($0) : 0 } ?? 0
+        return DownloadQueueProgress(received: received, expected: expected, fraction: fraction)
+    }
+
+    /// "45% · 1.2 GB of 3.0 GB", or just the received size when no total is known.
+    var text: String {
+        guard let expected else { return DownloadFormat.size(received) }
+        return "\(percentText) · " + L10n.text("%@ of %@", DownloadFormat.size(received), DownloadFormat.size(expected))
+    }
+
+    /// "45%".
+    var percentText: String { "\(Int((fraction * 100).rounded(.down)))%" }
+}

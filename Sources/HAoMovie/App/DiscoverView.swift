@@ -6,9 +6,10 @@ import SwiftUI
 ///
 /// The TMDB shelves (Featured, Trending, In Theaters, On the Air, Animation, Top Rated, People,
 /// Networks, Film Studios) render from the TMDB Worker (`TMDBClient`); a shelf stays hidden until
-/// its feed loads, and a failed feed leaves only the retry button. Following Calendar, the airing
-/// calendars, Browse by Genre and Featured Collections have no Worker endpoint yet, so they stay
-/// in `DiscoverSection` but render nothing.
+/// its feed loads, and a failed feed leaves only the retry button. Browse by Genre renders from
+/// the app's own TMDB genre tables (`TMDBGenres` — the Worker validates genre ids but has no
+/// genre-names endpoint). Following Calendar, the airing calendars and Featured Collections have
+/// no Worker endpoint yet, so they stay in `DiscoverSection` but render nothing.
 struct DiscoverView: View {
     @Environment(Store.self) private var store
     @State private var model = DiscoverModel()
@@ -83,7 +84,7 @@ struct DiscoverView: View {
             NavigationStack {
                 Form {
                     // Only the sections the page can render are listed; Following, the airing
-                    // calendars, Browse by Genre and Featured Collections still wait on the Worker.
+                    // calendars and Featured Collections still wait on the Worker.
                     ForEach(DiscoverSection.allCases.filter(\.isAvailable)) { section in
                         Toggle(section.title, isOn: shown(section))
                             #if !os(tvOS)
@@ -123,9 +124,38 @@ struct DiscoverView: View {
         case .people: peopleShelf
         case .networks: brandsShelf(brands: model.collections?.networks ?? [], title: section.title)
         case .companies: brandsShelf(brands: model.collections?.companies ?? [], title: section.title)
-        case .following, .airingAnime, .airingSeries, .genres, .collections:
+        case .genres: genresShelf
+        case .following, .airingAnime, .airingSeries, .collections:
             // No Worker endpoint serves these yet.
             EmptyView()
+        }
+    }
+
+    /// Browse by Genre: the TMDB genre tables as chips, movies then TV. A chip opens
+    /// the browse page with that genre picked; the names come from `TMDBGenres`.
+    private var genresShelf: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            genreGroup(title: L10n.text("Movies"), kind: "movie")
+            genreGroup(title: L10n.text("Catalog Series"), kind: "tv")
+        }
+    }
+
+    private func genreGroup(title: String, kind: String) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            sectionHeading(title)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 8, alignment: .leading)], spacing: 8) {
+                ForEach(TMDBGenres.genres(for: kind)) { genre in
+                    RouteLink { TMDBBrowseView(kind: kind, genre: genre.id) } label: {
+                        Text(genre.localizedName)
+                            .font(.subheadline)
+                            .padding(.horizontal, 14).frame(height: 36)
+                            .glassSurface(.regular, in: Capsule())
+                    }
+                    .tmdbCardButton()
+                    .accessibilityIdentifier("discover.genre.\(kind).\(genre.id)")
+                }
+            }
+            .padding(.horizontal, DiscoverLayout.gutter)
         }
     }
 
@@ -388,14 +418,14 @@ final class DiscoverModel {
 private enum DiscoverSection: String, CaseIterable, Identifiable {
     case hero, following, airingAnime, airingSeries, douban, nowPlaying, onTheAir, trending, collections, animation, people, networks, genres, rankings, companies
     var id: String { rawValue }
-    /// The sections the page can render: Douban plus the TMDB-backed shelves. Following,
-    /// the airing calendars, Browse by Genre and Featured Collections have no Worker
+    /// The sections the page can render: Douban plus the TMDB-backed shelves and Browse
+    /// by Genre. Following, the airing calendars and Featured Collections have no Worker
     /// endpoint yet, so Edit Layout hides them — no toggle there does nothing.
     var isAvailable: Bool {
         switch self {
-        case .douban, .hero, .trending, .nowPlaying, .onTheAir, .animation, .rankings, .people, .networks, .companies:
+        case .douban, .hero, .trending, .nowPlaying, .onTheAir, .animation, .rankings, .people, .networks, .companies, .genres:
             return true
-        case .following, .airingAnime, .airingSeries, .genres, .collections:
+        case .following, .airingAnime, .airingSeries, .collections:
             return false
         }
     }
@@ -436,8 +466,8 @@ private struct DoubanTile: View {
         VStack(alignment: .leading, spacing: 0) {
             Color.clear.aspectRatio(2.0 / 3, contentMode: .fit)
                 .overlay { PosterImage(url: item.cover) }
-                .posterClip(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.primary.opacity(0.1), lineWidth: 0.5) }
+                .posterClip(RoundedRectangle(cornerRadius: Layout.cardRadius, style: .continuous))
+                .overlay { RoundedRectangle(cornerRadius: Layout.cardRadius, style: .continuous).strokeBorder(.primary.opacity(0.1), lineWidth: 0.5) }
             VStack(alignment: .leading, spacing: 1) {
                 Text(item.title).font(.system(size: DiscoverLayout.caption)).lineLimit(1)
                 Text(item.caption).lineLimit(1)
@@ -467,8 +497,8 @@ private struct TMDBTile: View {
         VStack(alignment: .leading, spacing: 0) {
             Color.clear.aspectRatio(2.0 / 3, contentMode: .fit)
                 .overlay { PosterImage(url: card.poster) }
-                .posterClip(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.primary.opacity(0.1), lineWidth: 0.5) }
+                .posterClip(RoundedRectangle(cornerRadius: Layout.cardRadius, style: .continuous))
+                .overlay { RoundedRectangle(cornerRadius: Layout.cardRadius, style: .continuous).strokeBorder(.primary.opacity(0.1), lineWidth: 0.5) }
             VStack(alignment: .leading, spacing: 1) {
                 Text(card.name).font(.system(size: DiscoverLayout.caption)).lineLimit(1)
                 Text(caption).lineLimit(1)
@@ -514,8 +544,8 @@ private struct TMDBBrandCell: View {
         VStack(alignment: .leading, spacing: 0) {
             PosterImage(url: brand.logo, symbol: "building.2")
                 .frame(width: DiscoverLayout.landscapeWidth, height: DiscoverLayout.landscapeWidth * 9 / 16)
-                .posterClip(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.primary.opacity(0.1), lineWidth: 0.5) }
+                .posterClip(RoundedRectangle(cornerRadius: Layout.cardRadius, style: .continuous))
+                .overlay { RoundedRectangle(cornerRadius: Layout.cardRadius, style: .continuous).strokeBorder(.primary.opacity(0.1), lineWidth: 0.5) }
             Text(brand.name)
                 .font(.system(size: DiscoverLayout.caption))
                 .lineLimit(1)

@@ -86,7 +86,7 @@ extension TMDBClientError: LocalizedError {
 
 /// Query parameters for `GET /v1/catalog/search`. Only the fields the endpoint
 /// needs for a given `mode` are sent; every field is optional.
-public struct TMDBCatalogQuery: Sendable {
+public struct TMDBCatalogQuery: Sendable, Equatable {
     public var mode: String
     /// `movie`, `tv` or `person` — a plain string because `person` is not a media type.
     public var kind: String?
@@ -97,7 +97,9 @@ public struct TMDBCatalogQuery: Sendable {
     public var genres: String?
     public var originalLanguage: String?
     public var region: String?
-    public var rating: Double?
+    /// The Worker's minimum average rating, a whole number 0–10: `String(7.0)`
+    /// would read `"7.0"`, which the Worker rejects as a non-integer.
+    public var rating: Int?
     public var votes: Int?
     public var minRuntime: Int?
     public var maxRuntime: Int?

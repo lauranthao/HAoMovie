@@ -362,7 +362,7 @@ struct RecommendationsView: View {
             } else if model.busy {
                 HStack(spacing: DiscoverLayout.spacing) {
                     ForEach(0..<7, id: \.self) { _ in
-                        SkeletonBlock(cornerRadius: 12).frame(width: WatchNowTVCover.width, height: WatchNowTVCover.height)
+                        SkeletonBlock(cornerRadius: Layout.cardRadius).frame(width: WatchNowTVCover.width, height: WatchNowTVCover.height)
                             .frame(height: WatchNowTVCover.height + DiscoverLayout.captionHeight, alignment: .top)
                     }
                 }

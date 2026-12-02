@@ -2438,3 +2438,18 @@
 "Search channels and programmes" = "Search channels and programmes";
 "Check your connection and try again." = "Check your connection and try again.";
 "This file's format can't be played on this device. Try another line." = "This file's format can't be played on this device. Try another line.";
+
+/* Phase 4: Browse filters, era presets, download retry */
+"Sort" = "Sort";
+"Most Popular" = "Most Popular";
+"Top Rated" = "Top Rated";
+"Oldest" = "Oldest";
+"No titles match these filters." = "No titles match these filters.";
+"Retry Failed" = "Retry Failed";
+"2020s" = "2020s";
+"2010s" = "2010s";
+"2000s" = "2000s";
+"1990s" = "1990s";
+"1980s" = "1980s";
+"Before 1980" = "Before 1980";
+"History" = "History";

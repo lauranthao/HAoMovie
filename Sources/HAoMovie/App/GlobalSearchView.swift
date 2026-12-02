@@ -16,6 +16,10 @@ struct GlobalSearchView: View {
     @State private var history: [String] = []
     @State private var focused = false
     @State private var expanded: Set<String> = []
+    /// TMDB's trending titles, as hot-search chips when nothing is typed.
+    @State private var trending: [TMDBCard] = []
+    /// The results' category filter; nil shows every category.
+    @State private var categoryFilter: String?
 
     private var model: SearchModel { store.searchModel }
     private var keyword: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -26,11 +30,13 @@ struct GlobalSearchView: View {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 0) {
                         if keyword.isEmpty, !history.isEmpty { historyView.padding(.bottom, 12) }
+                        if keyword.isEmpty { trendingView.padding(.bottom, 12) }
                         if let config = store.subscription {
                             if model.busy, model.matches.isEmpty {
                                 ProgressView().frame(maxWidth: .infinity).padding(.top, 50)
                             }
                             if model.busy, !model.matches.isEmpty { progressRow }
+                            if !model.matches.isEmpty, resultCategories.count > 1 { categoryChips }
                             resultSections(config: config, width: geometry.size.width)
                             failedSources(config: config)
                             if !model.keyword.isEmpty, model.matches.isEmpty, !model.busy {
@@ -62,9 +68,15 @@ struct GlobalSearchView: View {
             query = model.keyword
             reloadHistory()
         }
+        .task {
+            // The hot searches load once; a failed feed leaves no chips behind.
+            guard trending.isEmpty else { return }
+            trending = (try? await TMDBClient().catalog(feed: "trending"))?.items ?? []
+        }
         .onChange(of: model.keyword) { _, keyword in
             query = keyword
             expanded.removeAll()
+            categoryFilter = nil
             reloadHistory()
         }
     }
@@ -148,6 +160,58 @@ struct GlobalSearchView: View {
         }
     }
 
+    /// TMDB's trending titles as hot searches: the same chips as history, and
+    /// tapping one searches the viewer's sources for it.
+    private var trendingView: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if !trending.isEmpty {
+                HStack {
+                    Text(L10n.text("Trending Searches")).font(.system(size: 16, weight: .semibold)); Spacer()
+                }.padding(.horizontal, 16)
+                ScrollView(.horizontal) {
+                    HStack(spacing: 8) {
+                        ForEach(trending.prefix(10)) { card in
+                            Button { store.searchVideos(card.name) } label: { Text(card.name).font(.system(size: 13)).padding(.horizontal, 12).frame(height: 32).glassSurface(.regular, in: Capsule()) }
+                        }
+                    }.padding(.horizontal, 16)
+                }.scrollIndicators(.hidden)
+            }
+        }
+    }
+
+    /// The categories the current results carry, in first-seen order. A source's
+    /// category can list several, comma-separated.
+    private var resultCategories: [String] {
+        var seen: [String] = []
+        for result in model.matches {
+            for video in model.videos(for: result.id) {
+                for category in (video.category ?? "").split(separator: ",").map({ $0.trimmingCharacters(in: .whitespaces) }) where !category.isEmpty {
+                    if !seen.contains(category) { seen.append(category) }
+                }
+            }
+        }
+        return seen
+    }
+
+    /// Filter the results by category; "All" clears it. The chips only show
+    /// when the results carry more than one category.
+    private var categoryChips: some View {
+        ChipRow {
+            HStack(spacing: 8) {
+                Chip(title: L10n.text("All"), selected: categoryFilter == nil) { categoryFilter = nil }
+                ForEach(resultCategories, id: \.self) { category in
+                    Chip(title: category, selected: categoryFilter == category) { categoryFilter = category }
+                }
+            }.padding(.vertical, 4)
+        }.padding(.horizontal, 16)
+    }
+
+    /// Whether a result video passes the category filter.
+    private func passesCategory(_ video: Video) -> Bool {
+        guard let filter = categoryFilter else { return true }
+        return (video.category ?? "").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.contains(filter)
+    }
+
     private var progressRow: some View {
         HStack {
             ProgressView().appControlSize(.small)
@@ -159,7 +223,7 @@ struct GlobalSearchView: View {
     @ViewBuilder private func resultSections(config: Subscription, width: CGFloat) -> some View {
         let shown = model.selectedSource.map { id in model.matches.filter { $0.id == id } } ?? model.matches
         ForEach(shown) { result in
-            let videos = model.videos(for: result.id)
+            let videos = model.videos(for: result.id).filter(passesCategory)
             if !videos.isEmpty {
                 Section {
                     if expanded.contains(result.id) {
@@ -242,7 +306,7 @@ struct GlobalSearchCard: View {
     var body: some View {
         HStack(spacing: 10) {
             PosterImage(url: video.poster, headers: video.posterHeaders)
-                .frame(width: 80, height: 120).clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .frame(width: 80, height: 120).clipShape(RoundedRectangle(cornerRadius: Layout.cardRadius, style: .continuous))
             VStack(alignment: .leading, spacing: 5) {
                 Text(video.name).font(.system(size: 17, weight: .bold)).lineLimit(1)
                 Text([video.year ?? "", video.remarks, video.category ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))

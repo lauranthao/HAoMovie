@@ -147,6 +147,8 @@
 		9133297C97812D75F2D56CF9 = {isa = PBXBuildFile; fileRef = 38802F2DEEEDC3C4886B6902; };
 		C2C32A73E3A7EEC176FFB572 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubtitleTranslator.swift; sourceTree = "<group>"; };
 		CF8CE8273A127815C7066137 = {isa = PBXBuildFile; fileRef = C2C32A73E3A7EEC176FFB572; };
+		019A6E48A713BF8F280F651D = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TMDBBrowseView.swift; sourceTree = "<group>"; };
+		873E2DC90304A077BB70A472 = {isa = PBXBuildFile; fileRef = 019A6E48A713BF8F280F651D; };
 		7DAC68E3477F82753F9DC0B7 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TMDBDetailView.swift; sourceTree = "<group>"; };
 		66DF8C6CF1D1D7410C05FDBA = {isa = PBXBuildFile; fileRef = 7DAC68E3477F82753F9DC0B7; };
 		C301651A6E68E5B6EC0D33AB = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TMDBSearchView.swift; sourceTree = "<group>"; };
@@ -457,6 +459,8 @@
 		D6867AD8B4A210C5836F748F = {isa = PBXBuildFile; fileRef = AB0B1DF0965120808BC5F095; };
 		AA3B03AB5FE6930CCD10F760 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TMDBClient.swift; sourceTree = "<group>"; };
 		40B63E81A6741671EE55264F = {isa = PBXBuildFile; fileRef = AA3B03AB5FE6930CCD10F760; };
+		15FBFB819CFC49A7BC8C2EAF = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TMDBGenres.swift; sourceTree = "<group>"; };
+		2C5087C338F4E8D0DE1AB8DF = {isa = PBXBuildFile; fileRef = 15FBFB819CFC49A7BC8C2EAF; };
 		53D1911A298A00965F5BA790 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TMDBModels.swift; sourceTree = "<group>"; };
 		8DF2CFB33D516AA8DB496327 = {isa = PBXBuildFile; fileRef = 53D1911A298A00965F5BA790; };
 		AF49583C352503DA4D98EF71 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TVCoreTypes.swift; sourceTree = "<group>"; };
@@ -501,6 +505,8 @@
 		};
 		60EC8D72AACA7D0B13237AE6 = {isa = PBXBuildFile; fileRef = F0A91D7F2761031F796F562D; };
 		7B0000010000000000000001 = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = HAoMovie.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		FB3ADEB4AA0DC6EFF6DB673E = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadQueueProgressTests.swift; sourceTree = "<group>"; };
+		5FA8CC0141893FFFF32366DB = {isa = PBXBuildFile; fileRef = FB3ADEB4AA0DC6EFF6DB673E; };
 		F31E941446D87E8A0B39C400 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadTransferTests.swift; sourceTree = "<group>"; };
 		FDDB586B18EB1A4604C88816 = {isa = PBXBuildFile; fileRef = F31E941446D87E8A0B39C400; };
 		7C2AFD1B9662EB98B0F537DD = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveStabilityTests.swift; sourceTree = "<group>"; };
@@ -519,6 +525,8 @@
 		DBAD540FB740FB1065B71B6A = {isa = PBXBuildFile; fileRef = C4595908D81FE654E2159FA2; };
 		D275817828A53F6033814C54 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubscriptionTests.swift; sourceTree = "<group>"; };
 		95869DCCA40D8F47FED68F14 = {isa = PBXBuildFile; fileRef = D275817828A53F6033814C54; };
+		FF80801BCB38674AA92A8ECD = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TMDBBrowseTests.swift; sourceTree = "<group>"; };
+		7C44879C1F79052F0CDEBD8D = {isa = PBXBuildFile; fileRef = FF80801BCB38674AA92A8ECD; };
 		AA51FD9D7087F7B442F3D12D = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TMDBClientTests.swift; sourceTree = "<group>"; };
 		FBBFB2B767D048500193E3A5 = {isa = PBXBuildFile; fileRef = AA51FD9D7087F7B442F3D12D; };
 		7B0000100000000000000010 = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = HAoMovieTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -583,6 +591,7 @@
 				0754F5F6B5247DF5F5ACDC73,
 				38802F2DEEEDC3C4886B6902,
 				C2C32A73E3A7EEC176FFB572,
+				019A6E48A713BF8F280F651D,
 				7DAC68E3477F82753F9DC0B7,
 				C301651A6E68E5B6EC0D33AB,
 				190F0CD77D225890CC3B2246,
@@ -771,6 +780,7 @@
 				A3C586C9F1E8BDB156BDD482,
 				AB0B1DF0965120808BC5F095,
 				AA3B03AB5FE6930CCD10F760,
+				15FBFB819CFC49A7BC8C2EAF,
 				53D1911A298A00965F5BA790,
 				AF49583C352503DA4D98EF71,
 				575FA7E7BC2573F36D36A545,
@@ -821,6 +831,7 @@
 		7B00001B000000000000001B = {
 			isa = PBXGroup;
 			children = (
+				FB3ADEB4AA0DC6EFF6DB673E,
 				F31E941446D87E8A0B39C400,
 				7C2AFD1B9662EB98B0F537DD,
 				8CE583EBE7175337188358C0,
@@ -830,6 +841,7 @@
 				5F70B3D1D014DF1AE7751B28,
 				C4595908D81FE654E2159FA2,
 				D275817828A53F6033814C54,
+				FF80801BCB38674AA92A8ECD,
 				AA51FD9D7087F7B442F3D12D,
 			);
 			name = HAoMovieTests;
@@ -910,6 +922,7 @@
 				F2B4D3A698D2AF00888F3789,
 				9133297C97812D75F2D56CF9,
 				CF8CE8273A127815C7066137,
+				873E2DC90304A077BB70A472,
 				66DF8C6CF1D1D7410C05FDBA,
 				8EE318D08FAFFC4E77B27D76,
 				DEF0CECC5BC37457996BB045,
@@ -1065,6 +1078,7 @@
 				140036975103470E0A410CC0,
 				D6867AD8B4A210C5836F748F,
 				40B63E81A6741671EE55264F,
+				2C5087C338F4E8D0DE1AB8DF,
 				8DF2CFB33D516AA8DB496327,
 				E6C2FF7E68670A299CFE0195,
 				0BCCEFFE5507DEFE4F34A242,
@@ -1131,6 +1145,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				5FA8CC0141893FFFF32366DB,
 				FDDB586B18EB1A4604C88816,
 				88E38AA93FCAE8245FB94F77,
 				7A9A9AE8C30AFDD81E80EB32,
@@ -1140,6 +1155,7 @@
 				4B25B9E9D841C7A3E0421718,
 				DBAD540FB740FB1065B71B6A,
 				95869DCCA40D8F47FED68F14,
+				7C44879C1F79052F0CDEBD8D,
 				FBBFB2B767D048500193E3A5,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

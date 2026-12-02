@@ -119,6 +119,18 @@ struct DiscoverDetailView: View {
             HStack(spacing: 12) {
                 sourceButton
             }
+            // The matched title's trailer, when the Worker serves one: the same
+            // capsule as the page's own action, under it.
+            if let trailerURL = tmdbDetails?.trailer?.url {
+                Link(destination: trailerURL) {
+                    Label(L10n.text("Trailer"), systemImage: "play.circle")
+                        .font(.system(size: 15, weight: .semibold)).frame(maxWidth: .infinity).frame(height: 54)
+                        .foregroundStyle(dark ? Color.black : Color.white)
+                        .background(dark ? Color.white : Color.black, in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("discover.trailer")
+            }
         }
         .padding(.horizontal, 16).padding(.bottom, 0)
         #if os(macOS)
@@ -172,8 +184,8 @@ struct DiscoverDetailView: View {
                 Text(HistoryFormat.status(entry)).font(.system(size: 12)).opacity(0.8)
             }
             .frame(maxWidth: .infinity).frame(height: 54)
-            .foregroundStyle(dark ? Color.black : Color.white)
-            .background(dark ? Color.white : Color.black, in: Capsule())
+            .foregroundStyle(Color.white)
+            .background(Color.blue, in: Capsule())
         }
         .buttonStyle(.plain).accessibilityIdentifier("discover.continuePlaying")
     }
@@ -194,8 +206,8 @@ struct DiscoverDetailView: View {
         } label: {
             Label(L10n.text(store.subscription == nil ? "Add Subscription" : "Search Sources"), systemImage: "magnifyingglass")
                 .font(.system(size: 15, weight: .semibold)).frame(maxWidth: .infinity).frame(height: 54)
-                .foregroundStyle(dark ? Color.black : Color.white)
-                .background(dark ? Color.white : Color.black, in: Capsule())
+                .foregroundStyle(Color.white)
+                .background(Color.blue, in: Capsule())
         }.buttonStyle(.plain).accessibilityIdentifier("discover.findSources")
     }
 

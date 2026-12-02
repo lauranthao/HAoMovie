@@ -2156,7 +2156,7 @@ struct VideoDetailView: View {
             }
             .font(.headline).lineLimit(1).fixedSize().padding(.horizontal, 8)
         }
-        .controlButton(prominent: true).tint(Brand.accent).appControlSize(.large)
+        .controlButton(prominent: true).tint(.blue).appControlSize(.large)
         .focused($playFocused)
     }
     private func downloadButton(iconOnly: Bool) -> some View {
@@ -2192,6 +2192,14 @@ struct VideoDetailView: View {
                      aspect: $artAspect) { playControl }
             .frame(height: bannerHeight)
     }
+    /// The narrow header's facts line: year · category · remarks. "folder" is a
+    /// source marker, not a category to show.
+    private var headerFacts: String {
+        let categories = (video.category ?? "").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty && $0 != "folder" }
+        return ([video.year ?? ""] + categories + [video.remarks]).filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
     private var header: some View {
         VStack(alignment: .leading, spacing: 18) {
             if isWide {
@@ -2210,7 +2218,7 @@ struct VideoDetailView: View {
                     MinHeightLayout(minHeight: posterWidth * 1.5) {
                         VStack(alignment: .leading, spacing: 12) {
                             Text(video.name).font(.title3.weight(.bold)).fixedSize(horizontal: false, vertical: true)
-                            if !video.remarks.isEmpty { Text(video.remarks).font(.subheadline).foregroundStyle(.secondary) }
+                            if !headerFacts.isEmpty { Text(headerFacts).font(.subheadline).foregroundStyle(.secondary) }
                             Spacer(minLength: 0)
                             playControl
                         }

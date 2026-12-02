@@ -490,7 +490,7 @@ struct AppMark: View {
     }
 }
 
-/// Poster tiles in staggered columns, fading into the canvas: Douban's hot movies covers,
+/// Poster tiles in staggered columns, fading into the canvas: TMDB's trending covers,
 /// each fading in over its placeholder as it arrives. A tile with no cover (offline, or
 /// before the list answers) keeps its placeholder.
 private struct PosterWall: View {
@@ -519,10 +519,13 @@ private struct PosterWall: View {
             .mask { EllipticalGradient(stops: [.init(color: .black, location: 0), .init(color: .black.opacity(0.75), location: 0.45), .init(color: .clear, location: 1)], endRadiusFraction: 0.5) }
         }
         .task {
-            guard Self.loaded == nil, let items = try? await DoubanCatalog.items(.movies), !Task.isCancelled else { return }
-            let covers = Array(items.compactMap(\.cover).prefix(12))
-            Self.loaded = covers
-            posters = covers
+            // TMDB's trending covers, as Discover's shelves draw them; a failed feed leaves the placeholders.
+            guard Self.loaded == nil else { return }
+            let cards = try? await TMDBClient().catalog(feed: "trending")
+            guard let covers = cards?.items.compactMap(\.poster), !covers.isEmpty, !Task.isCancelled else { return }
+            let posters = Array(covers.prefix(12))
+            Self.loaded = posters
+            self.posters = posters
         }
     }
 }

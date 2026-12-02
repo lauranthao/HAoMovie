@@ -116,7 +116,7 @@ struct MangaDetailView: View {
     private var cover: some View {
         Color.clear.aspectRatio(3.0 / 4.0, contentMode: .fit).frame(width: coverWidth)
             .overlay { MangaCover(source: comic.sourceKey, url: coverURL) }
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: Layout.cardRadius, style: .continuous))
             .shadow(color: .black.opacity(0.25), radius: 14, y: 8)
     }
 

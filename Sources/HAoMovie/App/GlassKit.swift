@@ -547,6 +547,11 @@ enum Layout {
     static var cardColumns: [GridItem] {
         [GridItem(.adaptive(minimum: cardMin), spacing: cardSpacing)]
     }
+    /// Corner radii, from the execution book: cards 14–18, banners 20–24, controls 12–16.
+    /// Poster tiles, show cards and panels use `cardRadius`; the hero banner uses `bannerRadius`.
+    static let cardRadius: CGFloat = 16
+    static let bannerRadius: CGFloat = 22
+    static let controlRadius: CGFloat = 14
     static var posterColumns: [GridItem] {
         [GridItem(.adaptive(minimum: posterMin), spacing: gridSpacing, alignment: .top)]
     }

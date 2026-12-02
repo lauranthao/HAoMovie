@@ -144,6 +144,13 @@ public struct DownloadItem: Codable, Identifiable, Hashable, Sendable {
     /// Resolves an episode to its current media address; set by the app, which knows the sources.
     @ObservationIgnored public var resolver: (@MainActor @Sendable (DownloadItem) async throws -> Channel)?
     /// Called each time a download starts running. The iOS app uses it to keep downloads going in the background.
+    ///
+    /// D10 (decided 2026-12-02, option A — keep the current behaviour): downloads run on a
+    /// foreground `URLSession` plus this `onStart` hook, which the app answers with a background
+    /// task; on iOS 26 continued-processing carries a running download through the background.
+    /// A true background `URLSession` was not adopted: it cannot hold the per-part renew /
+    /// proxy / rescue state this download engine keeps in memory, so moving to it would be a
+    /// download-engine rewrite, not a session swap. Revisit as a download-engine v2 leg.
     @ObservationIgnored public var onStart: (@MainActor () -> Void)?
 
     public let root: URL

@@ -1236,9 +1236,9 @@ struct NovelReaderView: View {
                         }
                         .frame(maxWidth: .infinity, minHeight: 40)
                         .background(store.font == choice ? AnyShapeStyle(colors.text.opacity(0.14)) : AnyShapeStyle(colors.text.opacity(0.05)),
-                                    in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                    in: RoundedRectangle(cornerRadius: Layout.controlRadius, style: .continuous))
                         .overlay {
-                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            RoundedRectangle(cornerRadius: Layout.controlRadius, style: .continuous)
                                 .strokeBorder(colors.text.opacity(store.font == choice ? 0.6 : 0), lineWidth: 1.5)
                         }
                         #endif
@@ -1356,9 +1356,9 @@ struct NovelReaderView: View {
                         }
                         .foregroundStyle(swatch.text)
                         .frame(maxWidth: .infinity).frame(height: 58)
-                        .background(swatch.background, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .background(swatch.background, in: RoundedRectangle(cornerRadius: Layout.controlRadius, style: .continuous))
                         .overlay {
-                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            RoundedRectangle(cornerRadius: Layout.controlRadius, style: .continuous)
                                 .strokeBorder(selected ? colors.text : colors.text.opacity(0.15), lineWidth: selected ? 2 : 1)
                         }
                     }

@@ -96,7 +96,7 @@ struct PosterBanner<Actions: View>: View {
                                startPoint: .leading, endPoint: .trailing)
                 PosterImage(url: poster, headers: headers, aspect: $aspect)
                     .frame(width: artWidth, height: artWidth / ratio)
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: Layout.cardRadius, style: .continuous))
                     .shadow(color: .black.opacity(0.45), radius: 18, y: 8)
                     .padding(inset)
                     .frame(width: size.width, height: size.height, alignment: .trailing)

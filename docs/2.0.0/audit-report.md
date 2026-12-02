@@ -511,7 +511,7 @@ README 其余核对（属实，不再展开）：build 11 的搜索页去渐变�
 | EPG 完善（GZIP/ZIP 节目单解压、时区） | ❌ 暂未实现 | 改：`Sources/HAoMovie/TVCore/ProgramGuide.swift`（现抛 "Gzipped programme guides are not supported"）、`Sources/HAoMovie/App/LiveGuide.swift`；时区处理需先核对现状（未验证） |
 | 直播稳定性优化 | 🔧 开发中 | 改：`Sources/HAoMovie/App/LiveView.swift`（L2：频道列表无缓存）、`TVCore/LiveRepair.swift`、`LiveReopen.swift`；播放失败自动尝试备用线路已实现 |
 | 节目搜索 | ❌ 暂未实现 | 频道内搜索已有；节目单搜索需先核对现状（未验证） |
-| 下载后台会话（H1） | ❌ 暂未实现 | 改：`Sources/HAoMovie/TVCore/Downloads.swift`（补真后台 URLSession 或明确保留现有行为）；见决策 D10；连带 H2（无 Range 从零重下）、H3（续期分片表变了全删） |
+| 下载后台会话（H1） | ✅ 已决定：保留现状（D10 选项 A，Phase 4） | `Sources/HAoMovie/TVCore/Downloads.swift` 的 `onStart` 注释写明决定；前台 URLSession + `onStart` 后台任务 + iOS 26 continued-processing；真后台会话保不住续期/代理/救援状态，改动等于下载引擎重写，留待下载引擎 v2 一腿；连带 H2（无 Range 从零重下）、H3（续期分片表变了全删） |
 | 订阅测速（M1） | ❌ 暂未实现 | 新增测速入口；见决策 D6；现状只有 `SourceHealth` 被动耗时统计 |
 
 **验收**：使用真实视频和直播源测试，不允许只使用模拟数据；每种格式有真实兼容结论。
@@ -590,7 +590,7 @@ README 其余核对（属实，不再展开）：build 11 的搜索页去渐变�
 - 现状是留位渲染为空（M4），约一半栏目空白。等 chen 定。
 
 **D10. 下载后台会话：补真后台 URLSession，还是保留现有行为**
-- 现状无后台会话（H1），iOS 26+ 有 continued-processing 补救，iOS 26 以下切后台即停。补真后台会话是架构改动；等 chen 定优先级。
+- **已定（2026-12-02，Phase 4，选项 A：保留现状）**：前台 URLSession + `onStart` 后台任务 + iOS 26 continued-processing。真后台会话保不住下载引擎内存里的逐段续期/代理/救援状态，改动等于下载引擎重写，不做；决定写进 `Sources/HAoMovie/TVCore/Downloads.swift` 的 `onStart` 注释。以后要做真后台会话，单开下载引擎 v2 一腿。
 
 **D11. 详情页播放键位置核对（配合 D1）**
 - 当前详情页播放键实际位置未逐项核对（SitesView 细部未读）；Phase 2 开工前先核对，再按 D1 的方向改。列为待核对项，不用 chen 现在定。

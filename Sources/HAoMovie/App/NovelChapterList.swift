@@ -763,7 +763,7 @@ private struct NovelChapterCell: View {
             }
             .padding(.horizontal, 12).frame(height: 40)
             .background {
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                RoundedRectangle(cornerRadius: Layout.controlRadius, style: .continuous)
                     .fill(isCurrent ? AnyShapeStyle(Brand.accent) : AnyShapeStyle(Color.primary.opacity(hovering ? 0.08 : 0)))
             }
             .contentShape(Rectangle())
