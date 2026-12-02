@@ -11,8 +11,11 @@ final class TMDBClientTests: XCTestCase {
     // MARK: - Stub transport
 
     private final class StubURLProtocol: URLProtocol {
-        static var handler: ((URLRequest) throws -> (HTTPURLResponse, Data))?
-        static var lastRequest: URLRequest?
+        // Test-only shared stub state, set on the main actor in setUp/each
+        // test and read back after the request completes; Swift 6 forbids
+        // plain mutable statics, hence `nonisolated(unsafe)`.
+        nonisolated(unsafe) static var handler: ((URLRequest) throws -> (HTTPURLResponse, Data))?
+        nonisolated(unsafe) static var lastRequest: URLRequest?
 
         override class func canInit(with request: URLRequest) -> Bool { true }
         override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
