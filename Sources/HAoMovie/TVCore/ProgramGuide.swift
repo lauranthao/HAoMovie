@@ -184,8 +184,9 @@ public struct ProgramGuide: Sendable {
     }
 
     /// The XML file inside a ZIP guide: the first `.xml` entry, or a lone entry with no extension
-    /// (a guide under a bare name). A lone readme.txt is not a guide.
-    /// apply here too — a guide is untrusted bytes from a subscription address, same as subtitles.
+    /// (a guide under a bare name). A lone readme.txt is not a guide. The subtitle archive's
+    /// directory checks (sizes, entry count, paths, bomb ratio) apply here too — a guide is
+    /// untrusted bytes from a subscription address, same as subtitles.
     static func xmlFromZip(_ data: Data) throws -> Data {
         var limits = SubtitleArchive.Limits()
         limits.archive = 60 << 20
