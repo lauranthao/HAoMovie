@@ -100,6 +100,6 @@ workflows:
             # and fails on unsigned builds (no embedded.mobileprovision).
             # Ship the same bytes as a .zip — an IPA is a zip — so it
             # uploads as a generic file; rename back to .ipa after download.
-            cp HAoMovie.ipa "$BITRISE_DEPLOY_DIR/HAoMovie-v0.1.0.zip"
+            cp HAoMovie.ipa "$BITRISE_DEPLOY_DIR/HAoMovie-v2.0.0.zip"
             ls -lh "$BITRISE_DEPLOY_DIR/"
     - deploy-to-bitrise-io@2: {}

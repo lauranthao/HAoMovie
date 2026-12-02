@@ -1466,14 +1466,19 @@ struct DownloadQueueProgress: Equatable {
         let received = sizes.reduce(Int64(0)) { $0 + $1.received }
         let known = sizes.compactMap(\.expected)
         let expected = known.isEmpty ? nil : known.reduce(Int64(0), +)
-        let fraction = expected.map { $0 > 0 ? Double(received) / Double($0) : 0 } ?? 0
+        // Clamped: an item with no known total still counts its received bytes,
+        // so without the clamp a long unknown-total download next to a small
+        // known one would read past 100%.
+        let fraction = expected.map { $0 > 0 ? min(Double(received) / Double($0), 1) : 0 } ?? 0
         return DownloadQueueProgress(received: received, expected: expected, fraction: fraction)
     }
 
     /// "45% · 1.2 GB of 3.0 GB", or just the received size when no total is known.
+    /// The received part is capped at the known total: unknown-total items count
+    /// their bytes toward the numerator, so it could otherwise read past it.
     var text: String {
         guard let expected else { return DownloadFormat.size(received) }
-        return "\(percentText) · " + L10n.text("%@ of %@", DownloadFormat.size(received), DownloadFormat.size(expected))
+        return "\(percentText) · " + L10n.text("%@ of %@", DownloadFormat.size(min(received, expected)), DownloadFormat.size(expected))
     }
 
     /// "45%".

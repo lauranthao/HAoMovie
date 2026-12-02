@@ -448,6 +448,23 @@ final class TMDBClientTests: XCTestCase {
         } catch {
             XCTFail("unexpected error: \(error)")
         }
+        // Profiles come from the catalog search's profile mode: there is no
+        // `/v1/profile` route on the Worker.
+        XCTAssertEqual(StubURLProtocol.lastRequest?.url?.path, "/v1/catalog/search")
+        XCTAssertEqual(query(of: StubURLProtocol.lastRequest?.url)["mode"], "profile")
+        XCTAssertEqual(query(of: StubURLProtocol.lastRequest?.url)["id"], "10")
+    }
+
+    func testProfileLoadsThroughCatalogSearch() async throws {
+        let client = makeClient()
+        StubURLProtocol.handler = { _ in Self.respond(json: #"{"id":10,"name":"周星驰","profile":null,"biography":"","birthday":"1962-06-22","birthplace":"Hong Kong","department":"Acting","instagram":null,"works":[]}"#) }
+        let profile = try await client.profile(id: 10)
+        XCTAssertEqual(profile.name, "周星驰")
+        XCTAssertEqual(profile.birthday, "1962-06-22")
+        XCTAssertTrue(profile.works.isEmpty)
+        XCTAssertEqual(StubURLProtocol.lastRequest?.url?.path, "/v1/catalog/search")
+        XCTAssertEqual(query(of: StubURLProtocol.lastRequest?.url)["mode"], "profile")
+        XCTAssertEqual(query(of: StubURLProtocol.lastRequest?.url)["id"], "10")
     }
 
     func testRateLimitedMapsFrom429() async {
@@ -519,9 +536,33 @@ final class TMDBClientTests: XCTestCase {
         let client = makeClient()
         StubURLProtocol.handler = { _ in Self.respond(json: "", status: 204) }
         let matchRequest = TMDBMatchRequest(title: "流浪地球", year: "2019", type: .movie)
-        try await client.link(TMDBLinkRequest(request: matchRequest, mediaType: .movie, id: 123))
+        let context = TMDBLinkContext(request: matchRequest, sourceKey: "sub-1", sourceName: "某源", item: "vod-9")
+        let card = try decode(TMDBCard.self, #"{"mediaType":"movie","id":123,"name":"流浪地球","originalName":"流浪地球","year":2019,"poster":null,"backdrop":null,"overview":"","rating":8.5,"genreIDs":null}"#)
+        try await client.link(context.link(for: card, season: nil))
         XCTAssertEqual(StubURLProtocol.lastRequest?.url?.path, "/v1/link")
         XCTAssertEqual(StubURLProtocol.lastRequest?.httpMethod, "POST")
+        let body = try XCTUnwrap(StubURLProtocol.lastBody)
+        let posted = try JSONDecoder().decode(TMDBLinkRequest.self, from: body)
+        XCTAssertEqual(posted.request.source?.key, "sub-1")
+        XCTAssertEqual(posted.request.item, "vod-9")
+        XCTAssertEqual(posted.id, 123)
+    }
+
+    /// `/v1/link` rejects a request without a source video, so the client
+    /// refuses it before any network call.
+    func testLinkWithoutSourceVideoThrowsBeforeRequest() async {
+        let client = makeClient()
+        StubURLProtocol.handler = { _ in Self.respond(json: "", status: 204) }
+        let matchRequest = TMDBMatchRequest(title: "流浪地球", year: "2019", type: .movie)
+        do {
+            try await client.link(TMDBLinkRequest(request: matchRequest, mediaType: .movie, id: 123))
+            XCTFail("expected a throw")
+        } catch let error as TMDBClientError {
+            XCTAssertEqual(error, .badRequest("A link needs the source video it corrects."))
+        } catch {
+            XCTFail("unexpected error: \(error)")
+        }
+        XCTAssertNil(StubURLProtocol.lastRequest)
     }
 
     func testLinkContextBuildsLinkForCard() throws {

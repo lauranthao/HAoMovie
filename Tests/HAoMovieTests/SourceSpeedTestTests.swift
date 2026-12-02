@@ -261,4 +261,22 @@ final class SourceSpeedTestTests: XCTestCase {
         XCTAssertEqual(SpeedTestStore.displayOrder([c, a]) { _ in nil }.map(\.address),
                        [c.address, a.address])
     }
+
+    func testFlushWritesWithoutWaitingForDebounce() async throws {
+        StubURLProtocol.handler = successHandler()
+        let file = FileManager.default.temporaryDirectory
+            .appending(path: "speed-test-flush-\(UUID().uuidString).json")
+        let store = SpeedTestStore(file: file)
+        store.test(entry, sites: [site], probe: makeProbe())
+        await store.finished()
+        XCTAssertNotNil(store.record(for: entry.address)?.latency)
+        // Without flush the file is not there yet (2 s debounce); after flush it is.
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
+        store.flush()
+        let data = try Data(contentsOf: file)
+        let saved = try JSONDecoder().decode([String: SpeedTestStore.Record].self, from: data)
+        let record = try XCTUnwrap(saved[entry.address])
+        XCTAssertNotNil(record.latency)
+        try? FileManager.default.removeItem(at: file)
+    }
 }

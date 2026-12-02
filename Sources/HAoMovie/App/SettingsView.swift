@@ -252,6 +252,10 @@ struct FormSettingsView: View {
     @State private var removingSubscription: SubscriptionEntry?
     /// The last speed-test result per subscription, and the probe in flight, if any.
     @State private var speedTests = SpeedTestStore()
+    /// The subscription rows' addresses in display order, frozen while a speed-test
+    /// run is in progress so rows do not move under the user's finger as results
+    /// land; nil outside a run (the list then re-sorts on the latest results).
+    @State private var frozenOrder: [String]?
     /// A source list, LX Music source or live plugin its menu asked to remove, waiting for the confirmation.
     @State private var searchQuery = ""
     @State private var searching = false
@@ -292,8 +296,18 @@ struct FormSettingsView: View {
     /// Subscriptions for display, fastest tested first — display-only: the
     /// stored order (and the search order) is untouched. Untested stay last,
     /// in their own order. Before any test, this is the stored order.
+    /// While a run is in progress the order is frozen (see `frozenOrder`): a
+    /// row landing under the user's finger would open the wrong subscription.
     private var sortedSubscriptions: [SubscriptionEntry] {
-        SpeedTestStore.displayOrder(store.subscriptions) { speedTests.record(for: $0.address)?.latency }
+        let order = SpeedTestStore.displayOrder(store.subscriptions) { entry in
+            // A failed probe keeps its numbers for display, but a stale latency
+            // must not sort a just-failed subscription first.
+            let record = speedTests.record(for: entry.address)
+            return record?.failure == nil ? record?.latency : nil
+        }
+        guard let frozen = frozenOrder else { return order }
+        let byAddress = Dictionary(uniqueKeysWithValues: order.map { ($0.address, $0) })
+        return frozen.compactMap { byAddress[$0] } + order.filter { !frozen.contains($0.address) }
     }
 
     /// The row's speed button: a gauge, or a spinner while this subscription is being probed.
@@ -766,6 +780,14 @@ struct FormSettingsView: View {
         }
         .settingsForm(L10n.text("Settings"))
         .searchable(text: $searchQuery, isPresented: $searching, prompt: Text(L10n.text("Search settings")))
+        // Freeze the subscription rows while a speed-test run lands results;
+        // re-sort once it finishes. Also flushes pending results on leave, so
+        // a test finished within the save debounce is not lost.
+        .onChange(of: speedTests.isRunning) { _, running in
+            if running { frozenOrder = sortedSubscriptions.map(\.address) }
+            else { frozenOrder = nil }
+        }
+        .onDisappear { speedTests.flush() }
         // Refreshed whenever Settings reappears, so a sign-in on the account page shows here.
         .onAppear { cloudSummary = CloudProvider.summary() }
         .sheet(isPresented: $editingSources) { HiddenSourcesEditor() }
@@ -2798,8 +2820,10 @@ private struct TMDBWorkerSettingsView: View {
                     .autocorrectionDisabled()
                     .onSubmit(save)
                     .onChange(of: address) { _, _ in invalid = false }
+                // Tapping Back without Return used to discard the edit silently.
+                Button(L10n.text("Save")) { save() }
                 if invalid {
-                    Text(L10n.text("That address isn't valid. Use an https address like the default."))
+                    Text(L10n.text("That address isn't valid. Use an http or https address like the default."))
                         .font(.footnote).foregroundStyle(.red)
                 }
             } header: {
@@ -2822,6 +2846,7 @@ private struct TMDBWorkerSettingsView: View {
         }
         .navigationTitle(L10n.text("TMDB Worker"))
         .navigationBarTitleDisplayMode(.inline)
+        .onDisappear(perform: save)
     }
 
     private func save() {

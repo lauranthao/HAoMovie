@@ -257,8 +257,11 @@ struct TMDBBrowseView: View {
         genreIDs.removeAll()
     }
 
+    /// At most 8 genres: the Worker rejects more with 400 (`ids()` in
+    /// `worker-tmdb/src/catalog-search.ts`), which would turn the whole page
+    /// into a retry screen. A 9th tap is ignored until a slot frees up.
     func toggleGenre(_ id: Int) {
-        if genreIDs.contains(id) { genreIDs.remove(id) } else { genreIDs.insert(id) }
+        if genreIDs.contains(id) { genreIDs.remove(id) } else if genreIDs.count < 8 { genreIDs.insert(id) }
     }
 
     /// The Worker's query for these filters. Genre ids are sorted, so the same

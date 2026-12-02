@@ -1150,7 +1150,7 @@
 "Known For" = "代表作品";
 "Reset to Default" = "恢复默认";
 "Current Address" = "当前地址";
-"That address isn't valid. Use an https address like the default." = "这个地址无效，请用默认那样的 https 地址。";
+"That address isn't valid. Use an http or https address like the default." = "这个地址无效，请用默认那样的 http 或 https 地址。";
 "TMDB details, search and Discover shelves come from this Worker. Leave it blank to use the default." = "TMDB 详情、搜索和发现页榜单都来自这个 Worker，留空则使用默认地址。";
 
 /* Short-drama sources */

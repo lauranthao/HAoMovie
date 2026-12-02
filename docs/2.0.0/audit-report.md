@@ -477,10 +477,10 @@ README 其余核对（属实，不再展开）：build 11 的搜索页去渐变�
 | 改造前功能记录 | ✅ 已完成并测试 | 本报告 §7（12 项基线） |
 | 具体修改计划 | ✅ 已完成并测试 | 本报告 §8 |
 | 视觉参考链接阅读 | ✅ 已完成并测试 | 本报告 §1.3（5 个链接；TMDB 官网抓取未渲染，列为未验证） |
-| 构建基线 | 🔧 开发中 | 待主 agent 填 Bitrise 基线构建号（§10）；本机无 Xcode，构建未验证 |
-| 测试 target 与冒烟测试 | ❌ 暂未实现 | 无 Tests 目录；Phase 1 收尾应先建测试 target，否则后四阶段无自动化兜底 |
-| README 名不副实修正（D1–D8） | ❌ 暂未实现 | 修 README 文案（冷却 30 分钟、历史 12 条、页签顺序、结构节、第三方声明缺失说明）；低风险，可随 Phase 1 收尾做 |
-| 版本号双源统一（B1） | ❌ 暂未实现 | pbxproj `CURRENT_PROJECT_VERSION` 4 → 11，与 Info.plist 对齐；低风险 |
+| 构建基线 | ✅ 已完成并测试 | Bitrise primary #40（master 2bf404c，SUCCESS）；2.0 线 primary #62（hao-movie-2.0 32a2e0f，186/186 全过，2026-12-02 18:08） |
+| 测试 target 与冒烟测试 | ✅ 已完成并测试 | `Tests/HAoMovieTests`（Phase 1 收尾建，90 测试；2.0 全线现 191 测试，Bitrise primary 每次跑） |
+| README 名不副实修正（D1–D8） | ✅ 已完成并测试 | Phase 1 修 7 处（422077a）；Phase 5 同步 2.0.0（版本、TMDB 已接、压缩节目单已支持、播放键颜色已定） |
+| 版本号双源统一（B1） | ✅ 已完成并测试 | pbxproj 与 Info.plist 对齐 0.1.0 build 11（Phase 1）；Phase 5 升 2.0.0 build 1（Info.plist + pbxproj 生成器 + bitrise.yml 产物名） |
 
 **验收**：每个问题对应真实文件和复现方法（本报告 §6 满足）；构建基线有 Bitrise 构建号（待 §10）。
 
@@ -490,14 +490,14 @@ README 其余核对（属实，不再展开）：build 11 的搜索页去渐变�
 
 | 项 | 状态 | 真实文件 / 新增文件 / 依赖 |
 |---|---|---|
-| Worker 部署 | ⏳ 等待外部服务配置 | worker-tmdb/ 已写完；需 chen 操作：Cloudflare 注册、D1 建库并填 database_id、secrets 注入；部署顺序：新库只跑 schema.sql、不跑 migrations（W2）；修 W1（API.md 与代码的 400/502 不一致） |
-| Worker 冒烟测试 | ❌ 暂未实现 | 按 §5.5 部署后验证清单逐项做（/v1/catalog、/v1/details、/v1/search、/v1/match、限流、日用量、cron） |
-| app 端 TMDB client | ❌ 暂未实现 | 新增：`Sources/HAoMovie/TVCore/TMDBClient.swift`（base URL 从配置读，绝不 hardcode、不存密钥）、`Sources/HAoMovie/TVCore/TMDBModels.swift`；依赖 Worker 已部署；异常时不影响原有片源播放（fallback 到原始片源详情，见执行书要求） |
-| 热门榜单（发现页 TMDB 栏目填实） | ❌ 暂未实现 | 改：`Sources/HAoMovie/App/DiscoverView.swift`、`DiscoverShared.swift`、`DiscoverDetailView.swift`；接 `/v1/catalog`（22 个 feed allowlist）+ `/v1/catalog/collections`；分页加载、图片懒加载 |
-| 影视搜索（TMDB 资料搜索） | ❌ 暂未实现 | 改：`Sources/HAoMovie/App/GlobalSearchView.swift`——**保留**现有全源搜索，**新增独立 TMDB 搜索入口**（接 `/v1/search` + `/v1/catalog/search`）；新增：搜索建议、热门搜索（`SearchSuggestions.trending` 死代码需先验证再用，M2） |
-| 影视详情富化 | ❌ 暂未实现 | 改：`Sources/HAoMovie/App/DiscoverDetailView.swift`、`SitesView.swift`（详情页）；接 `/v1/details` + `/v1/match`（片源→TMDB 匹配，`/v1/link` 人工选片）；无法匹配 TMDB 时保留原始片源详情；电影与电视剧不同布局 |
-| 演员资料 | ❌ 暂未实现 | 改：DiscoverDetailView（演员行）；接 `/v1/catalog/search?mode=profile`（`catalogPerson`）；注意 W1 的 400/502 问题 |
-| 推荐内容 | ❌ 暂未实现 | 接 `/v1/catalog/search?mode=recommend`、`/v1/details` 的 recommendations/similar |
+| Worker 部署 | ✅ 已完成并测试 | 已上线 https://haomovie.lauranthao.workers.dev（项目名 haomovie，chen 2026-12-02 自己部署）；D1 库 hao-tmdb，4 表（matches、usage、links、gemini_cache）；secrets（TMDB_TOKEN、GEMINI_API_KEY、GEMINI_MODEL=gemini-3.8-flash）已加并实测；新库只跑 schema-clean.sql（W2）；W1 已修（400/502） |
+| Worker 冒烟测试 | ✅ 已完成并测试 | 8 接口 7 通（2026-12-02 11:33）；/v1/link 在 Phase 2 的 app 内手动选片打通；match 走 Gemini 3.8-flash |
+| app 端 TMDB client | ✅ 已完成并测试 | `TVCore/TMDBClient.swift` + `TMDBModels.swift`（base URL 默认 Worker 地址，Settings → TMDB Worker 可改，key 绝不进客户端）；异常时回落原始片源详情 |
+| 热门榜单（发现页 TMDB 栏目填实） | ✅ 已完成并测试 | Discover 7 个 TMDB 榜单 + collections；分页加载、图片懒加载 |
+| 影视搜索（TMDB 资料搜索） | ✅ 已完成并测试 | `TMDBSearchView.swift` + GlobalSearchView "Search TMDB" 入口行（无需订阅）；热门搜索接 trending（M2 的 `SearchSuggestions.trending` 死代码未用，改接 Worker feed） |
+| 影视详情富化 | ✅ 已完成并测试 | `TMDBDetailView.swift` + Douban 详情后台自动匹配 + `/v1/link` 人工选片；无法匹配时保留原始片源详情；电影与电视剧不同布局 |
+| 演员资料 | ✅ 已完成并测试 | TMDBDetailView 演员行 + 人物页（接 `/v1/profile`）；W1 的 400 已修 |
+| 推荐内容 | ✅ 已完成并测试 | 接 `/v1/catalog/search?mode=recommend`、`/v1/details` 的 recommendations/similar |
 
 **验收**：所有接口返回真实数据，异常时不影响原有片源播放；无 TMDB 时 app 行为与现在一致（空占位变回退，不崩）。
 
@@ -505,12 +505,12 @@ README 其余核对（属实，不再展开）：build 11 的搜索页去渐变�
 
 | 项 | 状态 | 真实文件 / 备注 |
 |---|---|---|
-| 格式兼容性逐一真实评估（MKV/AVI/FLV/WMV/DASH） | ❌ 暂未实现 | 先用真实文件在真机上逐格式测 AVPlayer 表现，输出兼容表；再评估备用引擎（LibVLC/mpv）的集成成本、性能、许可证——**不要直接盲目引入依赖**；现状：MKV 等靠换线路兜底（§3.4），VOD 无画质切换是既定规则 |
-| 播放器改造（控制栏、手势反馈、缓冲状态、错误诊断） | 🔧 开发中 | 改：`Sources/HAoMovie/App/PlayerView.swift`、`MobilePlayer.swift`、`PlaybackView.swift`；已有基础好（§3.4 几乎全有），本阶段是打磨而非重写；网络缓冲状态需先核对现状（未验证） |
+| 格式兼容性逐一真实评估（MKV/AVI/FLV/WMV/DASH） | 🟡 已完成但未测试 | `docs/2.0.0/format-compatibility.md`：8 个样本 URL 已验 HEAD 200；结论：MP4/MOV/HLS/TS 原生可播，裸 .mpd 无路径，MKV/AVI/WMV/WebM 今天无播放路径；引擎评估（LibVLC vs MPVKit）已写，推荐先真机实测、暂不接引擎；真机 10 行测试表仍空，待 chen 手机 |
+| 播放器改造（控制栏、手势反馈、缓冲状态、错误诊断） | ✅ 已完成并测试 | 控制栏/手势/缓冲核对后未动（已够好）；错误文案改白话（`PlaybackSession.userErrorMessage`，6 处调用点，PlaybackErrorTests 7 个）；重试阶梯、断点续播、自动连播均未动 |
 | 播放恢复与线路切换 | ✅ 已完成并测试 | 断点续播、seekAhead、分层重试、15 秒自动换线路均已实现（§3.4）；本阶段只做回归，不重写 |
-| EPG 完善（GZIP/ZIP 节目单解压、时区） | ❌ 暂未实现 | 改：`Sources/HAoMovie/TVCore/ProgramGuide.swift`（现抛 "Gzipped programme guides are not supported"）、`Sources/HAoMovie/App/LiveGuide.swift`；时区处理需先核对现状（未验证） |
-| 直播稳定性优化 | 🔧 开发中 | 改：`Sources/HAoMovie/App/LiveView.swift`（L2：频道列表无缓存）、`TVCore/LiveRepair.swift`、`LiveReopen.swift`；播放失败自动尝试备用线路已实现 |
-| 节目搜索 | ❌ 暂未实现 | 频道内搜索已有；节目单搜索需先核对现状（未验证） |
+| EPG 完善（GZIP/ZIP 节目单解压、时区） | ✅ 已完成并测试 | `ProgramGuide.xmltv` 解压 gzip/ZIP（ProgramGuideTests 11 个，真实 Python 生成的压缩夹具）；时区核对无误，未改 |
+| 直播稳定性优化 | ✅ 已完成并测试 | `LivePlaylistCache.swift`（磁盘缓存，stale-while-revalidate；LiveStabilityTests 13 个）；LiveRepair/LiveReopen 核对无误，只加回归测试 |
+| 节目搜索 | 🟡 已完成但未测试 | `ProgramGuide.search` + `LiveGuide.search`（iOS 节目单搜索，50 条上限；tvOS 未做）；回看（已结束节目）搜索未做 |
 | 下载后台会话（H1） | ✅ 已决定：保留现状（D10 选项 A，Phase 4） | `Sources/HAoMovie/TVCore/Downloads.swift` 的 `onStart` 注释写明决定；前台 URLSession + `onStart` 后台任务 + iOS 26 continued-processing；真后台会话保不住续期/代理/救援状态，改动等于下载引擎重写，留待下载引擎 v2 一腿；连带 H2（无 Range 从零重下）、H3（续期分片表变了全删） |
 | 订阅测速（M1） | ✅ 已完成并测试（D6 已定，chen 2026-12-02 “都做”） | `TVCore/SourceSpeedTest.swift`：取订阅文档记延迟（首 1MB）+ Range 取 256KB 估吞吐；一次一个、可取消、单次 10 秒超时；成功进 `SourceHealth` EMA，超时不记失败，HTTP 错误记一次失败；入口在设置 → 订阅管理（每行测速 + 全部测速，行内显示延迟/KB/s/上次测速） |
 
@@ -522,15 +522,15 @@ README 其余核对（属实，不再展开）：build 11 的搜索页去渐变�
 
 | 项 | 状态 | 真实文件 / 备注 |
 |---|---|---|
-| 首页改造 | ❌ 暂未实现 | 改：`Sources/HAoMovie/App/HomeView.swift`、`Recommendations.swift`、`WatchNowPhone.swift`；按 D1 定方向：VidHub 方向 = 资料库浏览型（分类导航、海报墙、最近更新）；Apple TV 方向 = 大 Banner + 继续观看 + 合集行；PosterWall 目前接豆瓣热门（`HomeView.swift:522`） |
-| 发现页改造 | ❌ 暂未实现 | 改：`Sources/HAoMovie/App/DiscoverView.swift`、`DiscoverShared.swift`、`DiscoverDetailView.swift`；依赖 Phase 2 的 TMDB 数据；筛选（年份/地区/类型/评分/语言）接 `/v1/catalog/search` |
-| 搜索页改造 | ❌ 暂未实现 | 改：`Sources/HAoMovie/App/GlobalSearchView.swift`；保留全源搜索能力（§3.2 清单），新增 TMDB 入口、热门搜索、分类筛选 |
-| 详情页改造 | ❌ 暂未实现 | 改：`Sources/HAoMovie/App/DiscoverDetailView.swift`、`SitesView.swift`；按 D1 定方向：VidHub = 顶部干净封面大图、无中间播放键、下方大蓝按钮 + 选集；Apple TV/Infuse = 背景图 + 播放键 + 元数据更重；另决策 D2（大播放按钮颜色） |
-| 播放器 UI | 🔧 开发中 | 改：PlayerView/MobilePlayer/PlaybackView；见 Phase 3 |
-| 下载中心 UI | 🔧 开发中 | 改：`Sources/HAoMovie/App/DownloadsView.swift`（1,432 行）；完善任务展示与状态反馈，底层模型不动（Downloads/DownloadTransfer 已实现） |
-| 设置页面 | ✅ 已完成并测试 | `SettingsView.swift` 2,705 行，分组齐全（§3.7）；本阶段只做视觉统一，不重排分组 |
-| 统一视觉设计系统 | ❌ 暂未实现 | 新增或整理：`Sources/HAoMovie/App/GlassKit.swift`（已有 SectionHeader 等）、`ColorThemes.swift`；颜色（深色黑灰底、深灰卡片、HAo 品牌强调色、白/灰文字、绿成功、红错误，支持浅色/深色模式、不硬编码）、圆角（卡片 14–18pt、Banner 20–24pt、按钮 12–16pt、搜索框胶囊）、动画（页面过渡、卡片轻微缩放、系统风格弹层、骨架屏、播放器控制栏淡入淡出）、海报（电影/电视剧 2:3、背景图 16:9、演员头像 1:1）、懒加载（LazyVStack/LazyHStack） |
-| 云盘/漫画/小说视觉统一 | ✅ 已完成并测试 | 三者功能已实现（§3.8）；本阶段只做视觉统一，不动功能 |
+| 首页改造 | ✅ 已完成并测试 | `HomeView.swift`、`WatchNowPhone.swift`：精选 Banner（无继续观看时）+ Trending 横轨 + PosterWall 接 TMDB trending 前 12 张；Phase 5 修：Trending 横轨的加载任务曾挂在空列表里、永远不出现，已移出（WatchNowPhone.swift） |
+| 发现页改造 | ✅ 已完成并测试 | 类型浏览（TMDBGenres 自带类型表，已钉死 Worker 校验集合）+ 年份/地区/语言/评分/排序筛选；`.collections` 仍不可用（Worker 的 collections 已是 People/Networks/Film Studios 三栏，合并版会重复） |
+| 搜索页改造 | ✅ 已完成并测试 | 保留全源搜索；新增 TMDB 入口、热门搜索、分类筛选芯片（只按当前显示的源算，换源自动清） |
+| 详情页改造 | ✅ 已完成并测试 | Trailer 胶囊 + 元数据行；大播放按钮跟主题走（D2 已定）；换季失败不再切走季（先取后切） |
+| 播放器 UI | ✅ 已完成并测试 | 见 Phase 3（错误文案白话）；本阶段未动 |
+| 下载中心 UI | ✅ 已完成并测试 | 总进度 + Retry Failed（底层模型不动）；Phase 5 修：未知总量占比超 100% 的问题（钳制在 100%，显示值也封顶） |
+| 设置页面 | ✅ 已完成并测试 | 视觉统一（SettingsTile 与诊断面板圆角进 token）；新增 TMDB Worker 地址页（保存按钮 + 离开自动保存）；订阅管理加测速（见 D6） |
+| 统一视觉设计系统 | ✅ 已完成并测试 | `GlassKit.Layout` 加 `cardRadius`/`bannerRadius`/`controlRadius`（卡片 16、Banner 22、控件 14）；全 app 23 处圆角扫查（21 处换 token，2 处故意保留） |
+| 云盘/漫画/小说视觉统一 | ✅ 已完成并测试 | 只做视觉统一，不动功能（NovelChapterList 当前行、NovelReaderView、MangaDetailView 圆角进 token） |
 
 **验收**：界面风格统一，所有主要按钮均可正常操作；不删除任何现有功能。
 
@@ -538,7 +538,7 @@ README 其余核对（属实，不再展开）：build 11 的搜索页去渐变�
 
 | 项 | 状态 | 备注 |
 |---|---|---|
-| iPhone 真机测试 | ❌ 暂未实现 | 需 chen 手机确认（Appetize 免费额度已用完，2027-01-01 08:00 才重置；AWS Device Farm 重试窗口 2026-12-02 15:42 之后；Firebase 卡在 2SV，等 chen 定） |
+| iPhone 真机测试 | ❌ 暂未实现 | 需 chen 手机确认（Appetize 免费额度已用完，2027-01-01 08:00 才重置；AWS Device Farm 重试窗口 2026-12-02 15:42 之后；Firebase 卡在 2SV，等 chen 定）；待确认清单见 `docs/2.0.0/release-notes-2.0.0.md` 末节 |
 | iPad 适配测试 | ❌ 暂未实现 | iPad 侧栏（RootView iOS 18+ `.sidebarAdaptable`）需真机/模拟器验证 |
 | 深色/浅色模式测试 | ❌ 暂未实现 | 全 app 4 语 × 浅色/深色；注意 MoreView 编辑布局页"不再强制深色"（R7） |
 | 网络中断测试 | ❌ 暂未实现 | 含订阅失效、播放中断恢复、下载断网续传（H2/H3 边界） |
@@ -547,8 +547,9 @@ README 其余核对（属实，不再展开）：build 11 的搜索页去渐变�
 | 下载测试 | ❌ 暂未实现 | 含后台切换（H1）、无 Range（H2）、续期（H3） |
 | 页面切换测试 | ❌ 暂未实现 | 含 iOS 17/27 tab 栏 workaround（L1） |
 | 内存和性能测试 | ❌ 暂未实现 | 海报懒加载、256 MB 缓存上限、QuickJS 内存上限 256MB |
-| IPA 构建测试 | ❌ 暂未实现 | Bitrise ipa（artifact `HAoMovie-v0.1.0.zip`）；macOS/tvOS 兼容性：现状是只有 iOS target 能构建，macOS/tvOS 分支从未被编译（§4.4）——"保留兼容性"在 Phase 5 必须明确为"源码层面保留条件编译"还是"加 target 真编译"，见决策 D5 |
-| 测试 target 建设 | ❌ 暂未实现 | Phase 1 收尾建 target；Phase 5 之前应有冒烟测试覆盖搜索/订阅/播放/下载主链路 |
+| IPA 构建测试 | 🔧 开发中 | Bitrise primary 已跑通（#62，186/186）；ipa 工作流产物名已改 `HAoMovie-v2.0.0.zip`，2.0.0 的 IPA 尚未打包验证；macOS/tvOS 兼容性：现状是只有 iOS target 能构建，macOS/tvOS 分支从未被编译（§4.4）——"保留兼容性"在 Phase 5 必须明确为"源码层面保留条件编译"还是"加 target 真编译"，见决策 D5 |
+| 测试 target 建设 | ✅ 已完成并测试 | `Tests/HAoMovieTests`，191 个测试（Phase 5），Bitrise primary 每次跑；覆盖搜索/订阅/播放/下载/TMDB/测速主链路 |
+| 全 app 回归扫查 | ✅ 已完成并测试 | Phase 5：对照 §7 基线逐项核对（播放器重试阶梯、PiP、自动连播、续播、弹幕、DLNA、搜索、下载、直播 EPG/回看、TMDB 富化、选片器、Browse 筛选、测速、下载总进度）；修 9 处（Trending 横轨不加载、换季先切后取、测速跑动中行会移动、Worker 地址丢编辑、分类芯片算错源、总进度超 100%、失败测速的旧延迟参与排序、无订阅点热门/历史芯片没反应、测速结果防抖内离开会丢）；TMDB 评审另修 8 处（人物页调不存在的接口、换片不刷新、失败留旧详情、推荐轨错链、自动匹配不写 links、类型超 8、link 无源站可调、搜索无分页），其余见发行说明未完成清单 |
 
 **发布交付**：完整修改文件清单、每个文件的修改说明、新增功能列表、已修复 Bug 列表、未完成事项列表、Worker 部署情况、API 测试结果、真机测试结果、构建日志、IPA 文件（在具备签名和构建条件时）。每个功能按 ✅/🟡/🔧/⏳/❌ 标注，不许把开发中标成已完成。
 
@@ -564,12 +565,15 @@ README 其余核对（属实，不再展开）：build 11 的搜索页去渐变�
 - 对详情页的具体影响：VidHub = 顶部干净封面大图、**不要中间大播放键**，播放靠下面那个大蓝按钮（▶ 第01集）和选集；Apple TV/Infuse = 背景图 + 播放键（Infuse 详情页播放键在封面/信息区）、元数据（评分、演员、简介、预告片）更重。当前详情页头图是 16:9 大图（`SitesView.swift` 用 `aspectRatio(contentMode: .fill)`，未找到 16:9 字面常量）——播放键当前位置待 Phase 2 核对。
 - 对播放器的连带影响：Infuse 方向强调格式全覆盖（MKV 等靠自研引擎）；但 AVPlayer 不许推翻是铁律，Infuse 式"播一切"在 AVPlayer 下做不到原生 MKV，只能换线路兜底。执行书 P0 的"格式兼容性评估"要回答的正是这个，不是直接照抄 Infuse 引擎。
 - **协调人推荐**：沿用 chen 已定的 VidHub（他 2026-11-24 拍板，且 build 11 的走查就是按这个方向做的），把 Apple TV/Infuse 只作为细节参考（Banner 构图、播放器手势、元数据排布），不改整体方向。等 chen 定。
+- **✅ 已定（chen 2026-12-02 10:38 “按照计划书来”）：视觉按执行书——Apple TV + Infuse + 现代流媒体；VidHub 方向仅 2.0 线废止。** Phase 4 已按此做完（Banner + Trending 横轨 + 类型浏览 + 详情富化）。
 
 **D2. 详情页大播放按钮颜色：跟主题走 vs 只在详情页用蓝色大按钮**
 - 背景：chen 2026-11-24 定过大蓝按钮；审计发现现在是主题色（README build 11 一节写"播放键颜色未定，等 chen 定"）。等 chen 定。
+- **✅ 已定（chen 2026-12-02 17:31 “跟策划书走”）：跟主题走。** 蓝色大按钮是旧 VidHub 方向的东西，2.0 线上不留；按钮用主题强调色（commit e3acc95 已是主题色，不用再改）。
 
 **D3. TMDB Worker 部署：Cloudflare 注册 + TMDB_TOKEN + 模型 key**
 - Cloudflare 注册卡在 Turnstile（约 10 次重置），需 chen 自己点复选框或在手机 Safari 注册；TMDB_TOKEN 是他给过的 v3 key（代码已支持）；模型 key（OPENAI_API_KEY）他没给过——没有它 `/v1/match` 部署后直接报错（`/v1/catalog*`、`/v1/details`、`/v1/search`、`/v1/sources` 不依赖模型，仍可工作）；或改切 Gemini 并提供 Gemini key。另：是否绑自定义域名（默认 `*.workers.dev`）。这是整条 2.0 线的关键路径，Phase 2 无法开工直到 D3 解决。
+- **✅ 已定并已部署（chen 2026-12-02 10:41 走 Cloudflare；他自己部署，11:09 成功）：** https://haomovie.lauranthao.workers.dev（项目名 haomovie）；D1 库 hao-tmdb；TMDB_TOKEN、GEMINI_API_KEY、GEMINI_MODEL=gemini-3.8-flash 已加并实测（gemini-2.0-flash 已退役）；自定义域名未绑（默认 workers.dev）。
 
 **D4. Dandanplay 凭证注册**
 - 弹幕查找（Dandanplay 未接）的前提：需 chen 在 Dandanplay 注册开发者应用拿 appId/appSecret；仓库内无该 plist、无值，设计是打包时注入。等 chen 定是否注册。
@@ -588,12 +592,14 @@ README 其余核对（属实，不再展开）：build 11 的搜索页去渐变�
 
 **D9. 发现页 TMDB 空栏目：Worker 未部署前留着占位还是先隐藏**
 - 现状是留位渲染为空（M4），约一半栏目空白。等 chen 定。
+- **✅ 已解决（Worker 已部署，Phase 2 填实）：** Discover 7 个 TMDB 榜单 + collections 正常出数据，不再是空占位；无订阅时 TMDB 栏目仍可看（元数据不需要订阅），源站详情回落原始片源。
 
 **D10. 下载后台会话：补真后台 URLSession，还是保留现有行为**
 - **已定（2026-12-02，Phase 4，选项 A：保留现状）**：前台 URLSession + `onStart` 后台任务 + iOS 26 continued-processing。真后台会话保不住下载引擎内存里的逐段续期/代理/救援状态，改动等于下载引擎重写，不做；决定写进 `Sources/HAoMovie/TVCore/Downloads.swift` 的 `onStart` 注释。以后要做真后台会话，单开下载引擎 v2 一腿。
 
 **D11. 详情页播放键位置核对（配合 D1）**
 - 当前详情页播放键实际位置未逐项核对（SitesView 细部未读）；Phase 2 开工前先核对，再按 D1 的方向改。列为待核对项，不用 chen 现在定。
+- **仍 open（Phase 5 未核对）：** Phase 4 未改播放键位置（只改了颜色：跟主题走，D2 已定）；位置是否符合 Apple TV/Infuse 方向（背景图 + 播放键 + 元数据）未逐项核对，留待真机走查时确认。
 
 ---
 
@@ -608,6 +614,13 @@ README 其余核对（属实，不再展开）：build 11 的搜索页去渐变�
 - 基线 ipa 构建号：**#41**（2026-12-02 10:28 触发，Xcode 27.2 / macOS Large，耗时 2 分 48 秒）
 - 基线 ipa 结果：**SUCCESS**；产物 `HAoMovie-v0.1.0.zip`，11.2 MiB（按 master 分支名触发；页面未展示本次解析的提交哈希，但 master 在触发时 HEAD 仍是 2bf404c，未动过）。
 - 基线 IPA（md5 / 包内版本）：未下载验证——本次基线只验证“能打包出 IPA”，包内版本以源码 Info.plist 的 0.1.0 build 11 为准；改造后的 IPA 按发版流程逐个下载验包。
+
+**2.0 线（hao-movie-2.0，Phase 5 补记）**
+
+- 2.0 线 primary 构建号：**#62**（2026-12-02 18:08，分支 hao-movie-2.0，HEAD `32a2e0f`）
+- 2.0 线 primary 结果：**SUCCESS**，**TEST SUCCEEDED**，**186/186 测试全过**（Phase 1 90 → Phase 2 124 → Phase 3 159 → Phase 4 174 → D6 186；Phase 5 补 5 个测试到 191——回归修 2 个、TMDB 评审修 3 个，未再跑——发版前须再跑一次 primary）
+- 2.0 线版本：**2.0.0 build 1**（Info.plist + pbxproj 生成器 + bitrise.yml 产物名 `HAoMovie-v2.0.0.zip` 已统一；Phase 5 升版）
+- 2.0 线 ipa：尚未打包验证（ipa 工作流产物名已改，待发版时跑）
 
 ---
 

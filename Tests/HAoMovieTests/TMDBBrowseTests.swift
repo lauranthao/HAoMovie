@@ -81,6 +81,20 @@ final class TMDBBrowseTests: XCTestCase {
         XCTAssertTrue(model.genreIDs.isEmpty)
     }
 
+    /// The Worker rejects more than 8 genre ids with 400, so the 9th toggle
+    /// is ignored until a slot frees up.
+    func testToggleGenreCapsAtEight() {
+        let model = TMDBBrowseModel(kind: "movie")
+        for id in [28, 12, 16, 35, 80, 99, 18, 10751, 14] { model.toggleGenre(id) }
+        XCTAssertEqual(model.genreIDs.count, 8)
+        XCTAssertFalse(model.genreIDs.contains(14))
+        model.toggleGenre(28)
+        XCTAssertFalse(model.genreIDs.contains(28))
+        model.toggleGenre(14)
+        XCTAssertTrue(model.genreIDs.contains(14))
+        XCTAssertEqual(model.genreIDs.count, 8)
+    }
+
     func testCatalogQueryEquality() {
         var first = TMDBCatalogQuery(mode: "discover")
         first.kind = "movie"; first.rating = 7

@@ -195,21 +195,25 @@ private struct WatchNowTMDBRail: View {
     @State private var cards: [TMDBCard] = []
 
     var body: some View {
-        if !cards.isEmpty {
-            WatchNowPhoneShelf(title: L10n.text("Trending This Week"),
-                               route: Route { AnyView(TMDBCatalogListView(feed: "trending", title: L10n.text("Trending This Week"))) }) {
-                ForEach(cards) { card in
-                    RouteLink { TMDBDetailView(type: card.mediaType, id: card.id) } label: {
-                        WatchNowPhoneCover(title: card.name, detail: tmdbCaption(card), poster: card.poster)
+        // The load task sits outside the `if`: the rail starts empty, so a task
+        // inside the guard would never attach and the rail could never appear.
+        Group {
+            if !cards.isEmpty {
+                WatchNowPhoneShelf(title: L10n.text("Trending This Week"),
+                                   route: Route { AnyView(TMDBCatalogListView(feed: "trending", title: L10n.text("Trending This Week"))) }) {
+                    ForEach(cards) { card in
+                        RouteLink { TMDBDetailView(type: card.mediaType, id: card.id) } label: {
+                            WatchNowPhoneCover(title: card.name, detail: tmdbCaption(card), poster: card.poster)
+                        }
+                        .cardButton()
+                        .accessibilityIdentifier("home.trending.\(card.id)")
                     }
-                    .cardButton()
-                    .accessibilityIdentifier("home.trending.\(card.id)")
                 }
             }
-            .task {
-                guard cards.isEmpty else { return }
-                cards = (try? await TMDBClient().catalog(feed: "trending"))?.items ?? []
-            }
+        }
+        .task {
+            guard cards.isEmpty else { return }
+            cards = (try? await TMDBClient().catalog(feed: "trending"))?.items ?? []
         }
     }
 }

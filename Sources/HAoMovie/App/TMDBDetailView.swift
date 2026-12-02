@@ -61,7 +61,7 @@ struct TMDBDetailView: View {
         }
         .navigationTitle(details?.name ?? "")
         .navigationBarTitleDisplayMode(.inline)
-        .task(id: shownId) { await load() }
+        .task(id: "\(shownType.rawValue)-\(shownId)") { await load() }
         #if os(tvOS)
         .fullScreenCover(isPresented: $showingTitlePicker) { titlePicker }
         #else
@@ -71,6 +71,9 @@ struct TMDBDetailView: View {
 
     private func load() async {
         loadError = nil
+        // A failed reload must not leave the previous title on screen: the
+        // body shows `details` whenever it is set, so clear it first.
+        details = nil
         do {
             let loaded = try await TMDBClient().details(type: shownType, id: shownId, season: selectedSeason)
             details = loaded
@@ -332,7 +335,7 @@ struct TMDBDetailView: View {
     }
 }
 
-/// One TMDB person page: `GET /v1/profile` — photo, facts, biography, works.
+/// One TMDB person page: `GET /v1/catalog/search?mode=profile` — photo, facts, biography, works.
 struct TMDBPersonView: View {
     let personId: Int
 
@@ -417,13 +420,14 @@ struct TMDBPersonView: View {
 }
 
 /// Horizontal rail of TMDB title cards. Tapping a card opens its detail page.
-/// A card with linked source videos shows how many. `linkContext`, when set,
-/// is passed to the detail page so its "Not This Title?" can correct the match.
+/// A card with linked source videos shows how many. Recommendation pages never
+/// carry a link context: "Not This Title?" on a recommended title must not
+/// link the original video to a different title, so each title's own page
+/// alone gets one.
 struct TMDBCardRail: View {
     let title: String
     let cards: [TMDBCard]
     var headingSize: CGFloat = 20
-    var linkContext: TMDBLinkContext? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -433,7 +437,7 @@ struct TMDBCardRail: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: 12) {
                     ForEach(cards) { card in
-                        RouteLink { TMDBDetailView(type: card.mediaType, id: card.id, linkContext: linkContext) } label: {
+                        RouteLink { TMDBDetailView(type: card.mediaType, id: card.id) } label: {
                             VStack(alignment: .leading, spacing: 6) {
                                 PosterImage(url: card.poster)
                                     .frame(width: 112, height: 168)

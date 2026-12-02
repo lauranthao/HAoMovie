@@ -280,6 +280,20 @@ public struct SourceSpeedTest: Sendable {
         scheduleSave()
     }
 
+    /// Writes pending results now instead of waiting for the debounce — e.g.
+    /// when leaving Settings within 2 s of a test, so the result is not lost.
+    public func flush() {
+        saveTask?.cancel()
+        saveTask = nil
+        save()
+    }
+
+    private func save() {
+        guard let file, let data = try? JSONEncoder().encode(records) else { return }
+        try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? data.write(to: file, options: .atomic)
+    }
+
     /// Writes after a short pause, so a test-all run saves once.
     private func scheduleSave() {
         guard let file, saveTask == nil else { return }
@@ -287,9 +301,7 @@ public struct SourceSpeedTest: Sendable {
             try? await Task.sleep(for: .seconds(2))
             guard let self else { return }
             self.saveTask = nil
-            guard let data = try? JSONEncoder().encode(self.records) else { return }
-            try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try? data.write(to: file, options: .atomic)
+            self.save()
         }
     }
 }

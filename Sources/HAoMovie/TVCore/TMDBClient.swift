@@ -243,9 +243,12 @@ public struct TMDBClient: Sendable {
         ])
     }
 
-    /// `GET /v1/profile?id=…` — person page (biography, works).
+    /// `GET /v1/catalog/search?mode=profile&id=…` — person page (biography, works).
+    /// There is no `/v1/profile` route: the Worker serves profiles through the
+    /// catalog search's profile mode.
     public func profile(id: Int, language: String? = nil) async throws -> TMDBProfile {
-        try await get(path: "v1/profile", query: [
+        try await get(path: "v1/catalog/search", query: [
+            URLQueryItem(name: "mode", value: "profile"),
             URLQueryItem(name: "id", value: String(id)),
             URLQueryItem(name: "language", value: language ?? self.language),
         ])
@@ -269,7 +272,12 @@ public struct TMDBClient: Sendable {
                     urlRequest.setValue("application/json", forHTTPHeaderField: "Content-Type")
                     urlRequest.setValue("application/x-ndjson", forHTTPHeaderField: "Accept")
                     urlRequest.httpBody = try JSONEncoder().encode(filled)
-                    let (bytes, response) = try await session.bytes(for: urlRequest)
+                    let (bytes, response): (URLSession.AsyncBytes, URLResponse)
+                    do {
+                        (bytes, response) = try await session.bytes(for: urlRequest)
+                    } catch let error as URLError {
+                        throw TMDBClientError.network(error.localizedDescription)
+                    }
                     guard let http = response as? HTTPURLResponse else {
                         throw TMDBClientError.invalidResponse
                     }
@@ -309,17 +317,25 @@ public struct TMDBClient: Sendable {
     }
 
     /// `POST /v1/link` — the viewer picked one candidate by hand. 204, no body.
+    /// `/v1/link` rejects a request without both a source (`key`) and an `item`,
+    /// so a request built without a source video is refused here, before any
+    /// network call. Production callers go through `TMDBLinkRequest.pick()` /
+    /// `TMDBLinkContext.link()`, which always fill both.
     public func link(_ request: TMDBLinkRequest) async throws {
+        guard let key = request.request.source?.key, !key.isEmpty,
+              let item = request.request.item, !item.isEmpty else {
+            throw TMDBClientError.badRequest("A link needs the source video it corrects.")
+        }
         var urlRequest = URLRequest(url: baseURL.appendingPathComponent("v1/link"), timeoutInterval: 30)
         urlRequest.httpMethod = "POST"
         urlRequest.setValue("application/json", forHTTPHeaderField: "Content-Type")
         urlRequest.httpBody = try JSONEncoder().encode(request)
-        let (_, response) = try await session.data(for: urlRequest)
+        let (data, response) = try await session.data(for: urlRequest)
         guard let http = response as? HTTPURLResponse else {
             throw TMDBClientError.invalidResponse
         }
         guard (200..<300).contains(http.statusCode) else {
-            throw Self.error(forStatus: http.statusCode, data: nil)
+            throw Self.error(forStatus: http.statusCode, data: data)
         }
     }
 

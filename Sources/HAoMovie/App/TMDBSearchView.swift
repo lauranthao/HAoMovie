@@ -18,8 +18,11 @@ struct TMDBSearchView: View {
     @State private var kind: SearchKind = .movie
     @State private var cards: [TMDBCard] = []
     @State private var people: [TMDBPersonCard] = []
+    @State private var page = 0
+    @State private var totalPages = 1
     @State private var hotSearches: [String] = []
     @State private var isSearching = false
+    @State private var isLoadingMore = false
     @State private var hasSearched = false
     @State private var loadError: TMDBClientError?
 
@@ -92,6 +95,14 @@ struct TMDBSearchView: View {
                         }
                     }
                 }
+                if page < totalPages, !cards.isEmpty || !people.isEmpty {
+                    Button { Task { await loadMore() } } label: {
+                        if isLoadingMore { ProgressView() } else { Text(L10n.text("Load More")) }
+                    }
+                    .disabled(isLoadingMore)
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .listRowSeparator(.hidden)
+                }
                 if cards.isEmpty && people.isEmpty {
                     Text(L10n.text("No Results"))
                         .foregroundStyle(.secondary)
@@ -135,23 +146,48 @@ struct TMDBSearchView: View {
     private func runSearch() async {
         let keyword = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !keyword.isEmpty else { return }
-        isSearching = true
+        page = 0
+        totalPages = 1
+        cards = []
+        people = []
+        await loadMore()
+    }
+
+    /// The next page, like `TMDBBrowseModel.loadMore`: titles append, and the
+    /// People segment appends too (`/search/person` is paginated — `people`
+    /// is empty for the title kinds, so appending it is a no-op there). A
+    /// later page failing keeps the earlier results and leaves Load More
+    /// tappable; only a first page failing shows the retry screen.
+    private func loadMore() async {
+        let keyword = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !keyword.isEmpty, !isSearching, !isLoadingMore, page < totalPages else { return }
+        let firstPage = page == 0
+        if firstPage { isSearching = true } else { isLoadingMore = true }
         loadError = nil
         hasSearched = true
         do {
-            let result = try await TMDBClient().catalogSearch(searchQuery(keyword))
-            cards = result.items
-            people = result.people
+            var search = searchQuery(keyword)
+            search.page = page + 1
+            let result = try await TMDBClient().catalogSearch(search)
+            cards += result.items
+            people += result.people
+            page = result.page
+            totalPages = result.totalPages
         } catch let error as TMDBClientError {
-            loadError = error
-            cards = []
-            people = []
+            if firstPage {
+                loadError = error
+                cards = []
+                people = []
+            }
         } catch {
-            loadError = .network(error.localizedDescription)
-            cards = []
-            people = []
+            if firstPage {
+                loadError = .network(error.localizedDescription)
+                cards = []
+                people = []
+            }
         }
         isSearching = false
+        isLoadingMore = false
     }
 
     private func searchQuery(_ keyword: String) -> TMDBCatalogQuery {

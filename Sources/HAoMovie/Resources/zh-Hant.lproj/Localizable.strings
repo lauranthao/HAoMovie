@@ -1150,7 +1150,7 @@
 "Known For" = "代表作品";
 "Reset to Default" = "恢復預設";
 "Current Address" = "目前位址";
-"That address isn't valid. Use an https address like the default." = "這個位址無效，請用預設那樣的 https 位址。";
+"That address isn't valid. Use an http or https address like the default." = "這個位址無效，請用預設那樣的 http 或 https 位址。";
 "TMDB details, search and Discover shelves come from this Worker. Leave it blank to use the default." = "TMDB 詳情、搜尋和發現頁榜單都來自這個 Worker，留空則使用預設位址。";
 
 /* Short-drama sources */

@@ -79,6 +79,11 @@ struct GlobalSearchView: View {
             categoryFilter = nil
             reloadHistory()
         }
+        .onChange(of: model.selectedSource) { _, _ in
+            // The chips only offer the shown source's categories; a stale filter
+            // from the previous source could hide every result.
+            categoryFilter = nil
+        }
     }
 
     private var topChrome: some View {
@@ -153,7 +158,10 @@ struct GlobalSearchView: View {
             ScrollView(.horizontal) {
                 HStack(spacing: 8) {
                     ForEach(history, id: \.self) { text in
-                        Button { store.searchVideos(text) } label: { Text(text).font(.system(size: 13)).padding(.horizontal, 12).frame(height: 32).glassSurface(.regular, in: Capsule()) }
+                        Button {
+                            if store.subscription == nil { store.section = .settings }
+                            else { store.searchVideos(text) }
+                        } label: { Text(text).font(.system(size: 13)).padding(.horizontal, 12).frame(height: 32).glassSurface(.regular, in: Capsule()) }
                     }
                 }.padding(.horizontal, 16)
             }.scrollIndicators(.hidden)
@@ -171,7 +179,12 @@ struct GlobalSearchView: View {
                 ScrollView(.horizontal) {
                     HStack(spacing: 8) {
                         ForEach(trending.prefix(10)) { card in
-                            Button { store.searchVideos(card.name) } label: { Text(card.name).font(.system(size: 13)).padding(.horizontal, 12).frame(height: 32).glassSurface(.regular, in: Capsule()) }
+                            Button {
+                                // Without a subscription there is nothing to search:
+                                // go add one instead of tapping into silence.
+                                if store.subscription == nil { store.section = .settings }
+                                else { store.searchVideos(card.name) }
+                            } label: { Text(card.name).font(.system(size: 13)).padding(.horizontal, 12).frame(height: 32).glassSurface(.regular, in: Capsule()) }
                         }
                     }.padding(.horizontal, 16)
                 }.scrollIndicators(.hidden)
@@ -179,11 +192,16 @@ struct GlobalSearchView: View {
         }
     }
 
-    /// The categories the current results carry, in first-seen order. A source's
+    /// The results actually on screen: the selected source's, or all when none is selected.
+    private var shownResults: [SearchSourceResult] {
+        model.selectedSource.map { id in model.matches.filter { $0.id == id } } ?? model.matches
+    }
+
+    /// The categories the shown results carry, in first-seen order. A source's
     /// category can list several, comma-separated.
     private var resultCategories: [String] {
         var seen: [String] = []
-        for result in model.matches {
+        for result in shownResults {
             for video in model.videos(for: result.id) {
                 for category in (video.category ?? "").split(separator: ",").map({ $0.trimmingCharacters(in: .whitespaces) }) where !category.isEmpty {
                     if !seen.contains(category) { seen.append(category) }
@@ -221,7 +239,7 @@ struct GlobalSearchView: View {
     }
 
     @ViewBuilder private func resultSections(config: Subscription, width: CGFloat) -> some View {
-        let shown = model.selectedSource.map { id in model.matches.filter { $0.id == id } } ?? model.matches
+        let shown = shownResults
         ForEach(shown) { result in
             let videos = model.videos(for: result.id).filter(passesCategory)
             if !videos.isEmpty {

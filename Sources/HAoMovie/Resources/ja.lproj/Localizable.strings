@@ -1150,7 +1150,7 @@
 "Known For" = "代表作";
 "Reset to Default" = "デフォルトに戻す";
 "Current Address" = "現在のアドレス";
-"That address isn't valid. Use an https address like the default." = "そのアドレスは無効です。デフォルトのような https アドレスを使ってください。";
+"That address isn't valid. Use an http or https address like the default." = "そのアドレスは無効です。デフォルトのような http または https アドレスを使ってください。";
 "TMDB details, search and Discover shelves come from this Worker. Leave it blank to use the default." = "TMDB の詳細、検索、Discover の棚はこの Worker から取得します。空欄の場合はデフォルトを使います。";
 
 /* Short-drama sources */

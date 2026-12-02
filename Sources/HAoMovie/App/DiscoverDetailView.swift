@@ -26,6 +26,9 @@ struct DiscoverDetailView: View {
     @State private var tmdbSeason: Int?
     /// The match request the background match ran with: `/v1/link` needs it back.
     @State private var tmdbMatchRequest: TMDBMatchRequest?
+    /// The chosen video already sent to `/v1/match` with the match: the re-fire
+    /// runs once per video, so a settled video is linked exactly once.
+    @State private var tmdbAutoLinkedId: String?
     /// An ambiguous match's candidates, until the viewer picks one.
     @State private var tmdbCandidates: [TMDBCard]?
     /// The candidate being linked right now; rows are disabled while it is set.
@@ -55,8 +58,15 @@ struct DiscoverDetailView: View {
             .task(id: item.id) {
                 guard tmdbDetails == nil, tmdbCandidates == nil else { return }
                 let type: TMDBMediaType = item.mediaType == .tv ? .tv : .movie
-                let request = TMDBMatchRequest(title: DoubanCatalog.searchTitle(item),
+                var request = TMDBMatchRequest(title: DoubanCatalog.searchTitle(item),
                                                year: item.year.map(String.init), type: type)
+                // The sources search may already have settled: send the video with
+                // the first request so the Worker links it without a second call.
+                if let chosen = sources?.chosen {
+                    request.source = TMDBMatchSource(key: chosen.site.key, name: chosen.site.name)
+                    request.item = chosen.video.id
+                    tmdbAutoLinkedId = chosen.id
+                }
                 tmdbMatchRequest = request
                 guard let result = try? await TMDBClient().match(request) else { return }
                 if result.isMatched, let match = result.match {
@@ -68,10 +78,15 @@ struct DiscoverDetailView: View {
                         tmdbDetails = try? await TMDBClient().details(type: type, id: match.id, season: season)
                         tmdbSeason = tmdbDetails?.season?.number ?? season
                     }
+                    autoLinkMatchedVideo()
                 } else if result.status == "ambiguous", !result.candidates.isEmpty {
                     tmdbCandidates = result.candidates
                 }
             }
+            // The match usually goes out before the sources search settles:
+            // once the chosen video is known, re-fire it with the video so the
+            // Worker writes the `links` row (see autoLinkMatchedVideo).
+            .onChange(of: sources?.chosen?.id) { _, _ in autoLinkMatchedVideo() }
             #if os(tvOS)
             .fullScreenCover(isPresented: $showingTitlePicker) { titlePicker }
             #else
@@ -246,7 +261,7 @@ struct DiscoverDetailView: View {
                 }
                 if !tmdb.recommendations.isEmpty {
                     TMDBCardRail(title: L10n.text("You May Like"), cards: tmdb.recommendations,
-                                 headingSize: DiscoverLayout.heading, linkContext: tmdbLinkContext)
+                                 headingSize: DiscoverLayout.heading)
                 }
                 Button(L10n.text("Not This Title?")) { showingTitlePicker = true }
                     .font(.subheadline)
@@ -266,6 +281,25 @@ struct DiscoverDetailView: View {
         guard let request = tmdbMatchRequest, let chosen = sources?.chosen else { return nil }
         return TMDBLinkContext(request: request, sourceKey: chosen.site.key,
                                sourceName: chosen.site.name, item: chosen.video.id)
+    }
+
+    /// Sends the settled source video to `/v1/match` once per video, so the
+    /// Worker writes the `links` row for a confident match and the video shows
+    /// up under `/v1/sources` for the title. The match cache key is
+    /// title/year/type, so the re-fire is a cheap D1 hit, not a second agent
+    /// run — and an agent link never overwrites a viewer's pick. Only runs
+    /// after a confident match: an ambiguous match has no title to link yet,
+    /// and its pick links explicitly through `/v1/link`.
+    private func autoLinkMatchedVideo() {
+        guard let chosen = sources?.chosen, tmdbAutoLinkedId != chosen.id,
+              let request = tmdbMatchRequest, tmdbDetails != nil else { return }
+        tmdbAutoLinkedId = chosen.id
+        Task {
+            var filled = request
+            filled.source = TMDBMatchSource(key: chosen.site.key, name: chosen.site.name)
+            filled.item = chosen.video.id
+            _ = try? await TMDBClient().match(filled)
+        }
     }
 
     /// Links a viewer-picked title (`POST /v1/link`) and loads its TMDB details.
@@ -383,11 +417,13 @@ struct DiscoverDetailView: View {
 
     private func reloadTMDBSeason(_ number: Int) async {
         guard let tmdb = tmdbDetails else { return }
+        // Fetch first, switch only on success: setting the season before the
+        // fetch would leave the picker and the source search on the new season
+        // while the details (and the catalog episode rows) still show the old one.
+        guard let details = try? await TMDBClient().details(type: tmdb.mediaType, id: tmdb.id, season: number) else { return }
+        tmdbDetails = details
         seasonNumber = number
         tmdbSeason = number
-        if let details = try? await TMDBClient().details(type: tmdb.mediaType, id: tmdb.id, season: number) {
-            tmdbDetails = details
-        }
     }
 
     @ViewBuilder private var discoverEpisodes: some View {
