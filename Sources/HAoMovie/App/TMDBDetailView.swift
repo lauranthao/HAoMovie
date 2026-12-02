@@ -497,11 +497,16 @@ struct TMDBEpisodeRows: View {
         }
     }
 
-    @ViewBuilder
-    private func episodeMeta(_ episode: TMDBEpisode) -> some View {
+    private func episodeMetaParts(_ episode: TMDBEpisode) -> [String] {
         var parts: [String] = []
         if let runtime = episode.runtime { parts.append(L10n.text("%lld min", runtime)) }
         if let rating = episode.rating { parts.append(String(format: "%.1f", rating)) }
+        return parts
+    }
+
+    @ViewBuilder
+    private func episodeMeta(_ episode: TMDBEpisode) -> some View {
+        let parts = episodeMetaParts(episode)
         if !parts.isEmpty {
             Text(parts.joined(separator: " · "))
                 .font(.caption)
