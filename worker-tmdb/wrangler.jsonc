@@ -1,7 +1,6 @@
 // HAoMovie's own TMDB Worker. Architecture follows yingxia tmdb-match; names,
 // domain and database are our own. Deploy: see README.md in this folder.
-// NOTE: database_id below is a placeholder. Create the D1 database first
-// (wrangler d1 create hao-tmdb) and put the real id here before deploying.
+// D1 database hao-tmdb, created 2026-12-02; database_id below is the real one.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "hao-tmdb",
