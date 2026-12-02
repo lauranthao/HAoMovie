@@ -184,7 +184,10 @@ final class DownloadTransferTests: XCTestCase {
         let old = try HLS.localize(mediaPlaylist(), base: base)
         let changed = try HLS.localize(mediaPlaylist(segmentTwo: "https://example.invalid/seg1-new.ts"), base: base)
         XCTAssertEqual(old.parts.count, changed.parts.count)
-        XCTAssertNotEqual(old.playlist, changed.playlist)
+        // localize() strips remote URLs to local names, so the playlist text
+        // itself cannot see the change — renew must compare the URL table.
+        XCTAssertEqual(old.playlist, changed.playlist)
+        XCTAssertNotEqual(old.parts.map(\.url), changed.parts.map(\.url))
         XCTAssertNotEqual(old.parts[1].url, changed.parts[1].url)
     }
 

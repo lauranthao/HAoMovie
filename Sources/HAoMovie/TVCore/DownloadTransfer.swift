@@ -211,7 +211,12 @@ struct Transfer: Sendable {
                     return plan
                 }
             case .hls:
-                if plan.parts.count == old.parts.count, plan.playlist == old.playlist { return plan }
+                // The localized playlist only carries local part names, so a
+                // changed segment URL is invisible in `playlist`. Compare the
+                // segment table too, or renew would keep stale part files:
+                // the fetcher skips parts whose local file already exists.
+                if plan.parts.count == old.parts.count, plan.playlist == old.playlist,
+                   zip(plan.parts, old.parts).allSatisfy({ $0.url == $1.url && $0.range == $1.range }) { return plan }
             }
         }
         Diagnostics.shared.record(.info, "download", "renewed media differs; starting over folder=\(folder.lastPathComponent)")
