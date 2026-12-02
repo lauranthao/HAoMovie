@@ -38,7 +38,10 @@ import Observation
     private let file: URL?
     private var saveTask: Task<Void, Never>?
 
-    public init(file: URL?) {
+    /// Nonisolated: it only initializes stored properties (and reads the saved
+    /// records from disk), so the `shared` singleton can be built from a
+    /// nonisolated context. Nothing here touches other isolated state.
+    public nonisolated init(file: URL?) {
         self.file = file
         if let file, let data = try? Data(contentsOf: file),
            let saved = try? JSONDecoder().decode([String: Record].self, from: data) { records = saved }
