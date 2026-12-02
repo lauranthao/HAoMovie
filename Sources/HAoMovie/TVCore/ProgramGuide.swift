@@ -15,6 +15,22 @@ extension Array where Element == Programme {
     public func next(after date: Date = Date()) -> Programme? { first { $0.start > date } }
 }
 
+extension ProgramGuide {
+    /// Programmes whose title contains `query`, across `channels`' schedules, earliest first. Only programmes that
+    /// have not ended yet: tapping a hit plays its channel live, so a programme that already ended would play
+    /// something else (replay stays on the channel's own replay button). An empty query matches nothing — the
+    /// channel list already shows everything. `now` is a parameter so tests can pin it.
+    func search(_ query: String, in channels: [Channel], now: Date = Date()) -> [(channel: Channel, programme: Programme)] {
+        let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return [] }
+        return channels.flatMap { channel in
+            (schedule(for: channel) ?? []).filter {
+                $0.end > now && $0.title.localizedCaseInsensitiveContains(query)
+            }.map { (channel, $0) }
+        }.sorted { $0.programme.start < $1.programme.start }
+    }
+}
+
 /// Where a live playlist's guide comes from: an XMLTV file for all its channels (an M3U's `x-tvg-url`), or an address
 /// per channel with `{name}` and `{date}` in it, as DIYP players and TVBox's `epg` key give it.
 public enum GuideAddress: Hashable, Sendable {
@@ -103,10 +119,7 @@ public struct ProgramGuide: Sendable {
     /// An XMLTV file (gzipped or not), keeping the programmes of the `wanted` channels (all when nil) that are on
     /// between `from` and `to`.
     public static func xmltv(_ data: Data, wanted: Set<String>?, from: Date, to: Date) throws -> ProgramGuide {
-        guard !data.starts(with: [0x1F, 0x8B]) else {
-            throw TVError.unsupported(L10n.text("Gzipped programme guides are not supported in this build."))
-        }
-        let xml = data
+        let xml = try decompressed(data)
         let reader = XMLTVReader(wanted: wanted, from: from, to: to)
         let parser = XMLParser(data: xml)
         parser.delegate = reader
@@ -123,6 +136,76 @@ public struct ProgramGuide: Sendable {
             for key in keys where schedules[key] == nil && (wanted?.contains(key) ?? true) { schedules[key] = sorted }
         }
         return ProgramGuide(schedules: schedules, exact: exact)
+    }
+
+    // MARK: Compressed guides
+
+    /// A guide file as stored: plain XML, gzip-compressed XML, or a ZIP holding one XML file. A ZIP
+    /// entry that is itself gzipped is inflated too; anything else damaged throws.
+    static func decompressed(_ data: Data) throws -> Data {
+        if data.starts(with: [0x1F, 0x8B]) { return try gunzip(data) }
+        if SubtitleArchive.isArchive(data) {
+            let xml = try xmlFromZip(data)
+            return xml.starts(with: [0x1F, 0x8B]) ? try gunzip(xml) : xml
+        }
+        return data
+    }
+
+    /// One gzip member: a 10-byte header with its optional fields, raw DEFLATE, an 8-byte trailer.
+    /// The inflated size is checked against the trailer (ISIZE), so a cut-short file does not
+    /// silently parse as a shorter guide.
+    static func gunzip(_ data: Data) throws -> Data {
+        let bytes = [UInt8](data)
+        let damaged = TVError.unsupported(L10n.text("This programme guide file is damaged."))
+        guard bytes.count >= 18, bytes[0] == 0x1F, bytes[1] == 0x8B, bytes[2] == 8 else { throw damaged }
+        let flags = bytes[3]
+        var index = 10
+        if flags & 0x04 != 0 { // FEXTRA: 2-byte length, then that many bytes.
+            guard index + 2 <= bytes.count else { throw damaged }
+            let extraLength = Int(bytes[index]) | (Int(bytes[index + 1]) << 8)
+            index += 2 + extraLength
+            guard index <= bytes.count else { throw damaged }
+        }
+        for flag in [0x08, 0x10] where flags & flag != 0 { // FNAME, FCOMMENT: NUL-terminated.
+            while index < bytes.count, bytes[index] != 0 { index += 1 }
+            index += 1
+            guard index <= bytes.count else { throw damaged }
+        }
+        if flags & 0x02 != 0 { index += 2 } // FHCRC.
+        guard index < bytes.count - 8 else { throw damaged }
+        let payload = Data(bytes[index..<(bytes.count - 8)])
+        let output: Data
+        do { output = try ScriptCrypto.inflate(payload, zlibHeader: false) }
+        catch { throw damaged }
+        let isize = UInt32(bytes[bytes.count - 4]) | UInt32(bytes[bytes.count - 3]) << 8
+            | UInt32(bytes[bytes.count - 2]) << 16 | UInt32(bytes[bytes.count - 1]) << 24
+        guard UInt32(output.count & 0xFFFF_FFFF) == isize else { throw damaged }
+        return output
+    }
+
+    /// The XML file inside a ZIP guide: the first `.xml` entry, or the only entry when there is
+    /// just one. The subtitle archive's directory checks (sizes, entry count, paths, bomb ratio)
+    /// apply here too — a guide is untrusted bytes from a subscription address, same as subtitles.
+    static func xmlFromZip(_ data: Data) throws -> Data {
+        var limits = SubtitleArchive.Limits()
+        limits.archive = 60 << 20
+        limits.entries = 500
+        limits.entry = 256 << 20
+        limits.total = 256 << 20
+        limits.anyFile = true
+        let entries: [SubtitleArchive.Entry]
+        do { entries = try SubtitleArchive.entries(data, limits: limits) } catch let failure as SubtitleArchive.Failure {
+            switch failure {
+            case .tooLarge: throw TVError.unsupported(L10n.text("This programme guide is too large."))
+            case .noSubtitles: throw TVError.unsupported(L10n.text("This ZIP programme guide holds no XML file."))
+            default: throw TVError.unsupported(L10n.text("This programme guide file is damaged."))
+            }
+        }
+        let xml = entries.first { ["xml", "xmltv"].contains(($0.name as NSString).pathExtension.lowercased()) }
+            ?? (entries.count == 1 ? entries[0] : nil)
+        guard let xml else { throw TVError.unsupported(L10n.text("This ZIP programme guide holds no XML file.")) }
+        do { return try SubtitleArchive.extract(xml, from: data, limits: limits) }
+        catch { throw TVError.unsupported(L10n.text("This programme guide file is damaged.")) }
     }
 
     /// `20261114083000 +0800`.

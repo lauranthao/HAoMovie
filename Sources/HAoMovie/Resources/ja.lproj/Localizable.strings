@@ -2437,3 +2437,10 @@
 "Couldn't load this list." = "このリストを読み込めませんでした。";
 "Recommended Sources" = "おすすめのソース";
 "Tap to import — no need to paste an address." = "タップするだけでインポートできます。アドレスを貼り付ける必要はありません。";
+"This programme guide file is damaged." = "この番組表ファイルは壊れています。";
+"This programme guide is too large." = "この番組表は大きすぎます。";
+"This ZIP programme guide holds no XML file." = "この ZIP 番組表に XML ファイルがありません。";
+"Programmes" = "番組";
+"Search channels and programmes" = "チャンネルと番組を検索";
+"Check your connection and try again." = "接続を確認して、もう一度お試しください。";
+"This file's format can't be played on this device. Try another line." = "このファイル形式はこのデバイスでは再生できません。別の回線をお試しください。";

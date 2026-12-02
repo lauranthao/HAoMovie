@@ -27,6 +27,26 @@ import SwiftUI
         }
     }
 
+    /// Programmes whose title contains `query`, across the playlist's loaded schedules, earliest first, at most 50.
+    /// An XMLTV guide searches the loaded guide; a per-channel guide searches the channels already asked for.
+    /// Only programmes that have not ended yet (see `ProgramGuide.search`).
+    func search(_ query: String, in channels: [Channel], now: Date = Date()) -> [(channel: Channel, programme: Programme)] {
+        let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return [] }
+        let matches: [(channel: Channel, programme: Programme)]
+        switch address {
+        case .xmltv:
+            matches = guide?.search(query, in: channels, now: now) ?? []
+        case .perChannel:
+            matches = channels.flatMap { channel in
+                (perChannel[channel.name] ?? []).filter {
+                    $0.end > now && $0.title.localizedCaseInsensitiveContains(query)
+                }.map { (channel, $0) }
+            }.sorted { $0.programme.start < $1.programme.start }
+        }
+        return Array(matches.prefix(50))
+    }
+
     /// Loads an XMLTV guide for the playlist's channels.
     func load(_ channels: [Channel]) async {
         guard case let .xmltv(url) = address else { return }
@@ -64,6 +84,33 @@ struct ProgrammeTimes: TimelineSchedule {
     let ends: [Date]
     init(_ schedule: [Programme]) { ends = schedule.map(\.end) }
     func entries(from start: Date, mode: TimelineScheduleMode) -> [Date] { [start] + ends.filter { $0 > start } }
+}
+
+/// One programme-search hit: the programme's title, its channel, and when it starts. Tapping plays the channel
+/// live. The day shows when the programme is not today — the guide covers the next 30 hours.
+struct ProgrammeSearchRow: View {
+    let channel: Channel
+    let programme: Programme
+    let play: () -> Void
+    private var timeText: String {
+        Calendar.current.isDateInToday(programme.start)
+            ? programme.start.formatted(.dateTime.hour().minute())
+            : programme.start.formatted(.dateTime.month().day().hour().minute())
+    }
+    var body: some View {
+        Button(action: play) {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(programme.title).font(.subheadline.weight(.semibold)).lineLimit(1)
+                    Text(channel.name).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
+                Spacer()
+                Text(timeText).font(.caption).foregroundStyle(.secondary).monospacedDigit()
+            }
+            .padding(.vertical, 6)
+        }
+        .buttonStyle(.plain)
+    }
 }
 
 /// What's on the channel now, as a line under its name; `otherwise` (or nothing) without a guide or a programme.

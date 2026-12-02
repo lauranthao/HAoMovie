@@ -2437,3 +2437,10 @@
 "Couldn't load this list." = "這個列表載入失敗。";
 "Recommended Sources" = "推薦源";
 "Tap to import — no need to paste an address." = "點一下就能導入，不用貼地址。";
+"This programme guide file is damaged." = "這個節目單檔案已損壞。";
+"This programme guide is too large." = "這個節目單太大了。";
+"This ZIP programme guide holds no XML file." = "這個 ZIP 節目單裡沒有 XML 檔案。";
+"Programmes" = "節目";
+"Search channels and programmes" = "搜尋頻道和節目";
+"Check your connection and try again." = "請檢查網路連線，然後再試一次。";
+"This file's format can't be played on this device. Try another line." = "此裝置無法播放該檔案格式。試試其他線路。";

@@ -217,12 +217,35 @@ struct Transfer: Sendable {
                 // the fetcher skips parts whose local file already exists.
                 if plan.parts.count == old.parts.count, plan.playlist == old.playlist,
                    zip(plan.parts, old.parts).allSatisfy({ $0.url == $1.url && $0.range == $1.range }) { return plan }
+                // The table changed, but usually only one or two segments did
+                // (a re-signed address, a rotated CDN). Keep the segments
+                // that are the same file at the same position; only the
+                // changed ones are fetched again.
+                Self.pruneRenewedParts(plan, old: old, in: folder)
+                return plan
             }
         }
         Diagnostics.shared.record(.info, "download", "renewed media differs; starting over folder=\(folder.lastPathComponent)")
         try? FileManager.default.removeItem(at: folder.appending(path: "parts"))
         try FileManager.default.createDirectory(at: folder.appending(path: "parts"), withIntermediateDirectories: true)
         return plan
+    }
+
+    /// After an HLS renewal whose segment table changed: deletes only the local files of the
+    /// segments that are no longer the same remote file at the same position (a changed URL or
+    /// byte range, a dropped segment, or a new name for the same position). Segments that did
+    /// not change stay on disk, and the fetcher skips them because their files exist.
+    static func pruneRenewedParts(_ plan: TransferPlan, old: TransferPlan, in folder: URL) {
+        for (index, part) in plan.parts.enumerated() {
+            let unchanged = index < old.parts.count
+                && old.parts[index].url == part.url
+                && old.parts[index].range == part.range
+                && old.parts[index].name == part.name
+            if !unchanged { try? FileManager.default.removeItem(at: folder.appending(path: part.name)) }
+        }
+        for part in old.parts where !plan.parts.contains(where: { $0.name == part.name }) {
+            try? FileManager.default.removeItem(at: folder.appending(path: part.name))
+        }
     }
 
     /// A file download already moved into place (or rewrapped): the app quit while it was finishing.

@@ -9,13 +9,15 @@ import XCTest
 /// afterwards. No network.
 ///
 /// Known limit, stated honestly: the renewal cap ("at most 2 renewals" in
-/// `Transfer.run`) and the renew carry-over (`renew`) are `private` and only
+/// `Transfer.run`) and the full `renew` flow are `private` and only
 /// reachable through a real download, so they cannot be invoked here. What
 /// is asserted is everything those paths depend on: `TransferError.expired`
-/// is not retriable (so renewal is the only way forward), and the exact
+/// is not retriable (so renewal is the only way forward), the exact
 /// predicates `renew` uses — same segment count + identical localised
 /// playlist keeps progress, anything else starts over — evaluated through
-/// the real `HLS.localize`. The cap itself is listed as pending
+/// the real `HLS.localize`, and the per-part pruning itself
+/// (`Transfer.pruneRenewedParts`, directly testable) that keeps the
+/// segments a renewal did not change. The cap itself is listed as pending
 /// Bitrise/integration verification in the final report.
 final class DownloadTransferTests: XCTestCase {
     private var directory: URL!
@@ -189,6 +191,99 @@ final class DownloadTransferTests: XCTestCase {
         XCTAssertEqual(old.playlist, changed.playlist)
         XCTAssertNotEqual(old.parts.map(\.url), changed.parts.map(\.url))
         XCTAssertNotEqual(old.parts[1].url, changed.parts[1].url)
+    }
+
+    func testRenewPruneKeepsUnchangedSegments() throws {
+        let parts = directory.appending(path: "parts", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: parts, withIntermediateDirectories: true)
+        func part(_ url: String, _ name: String, range: ClosedRange<Int64>? = nil) -> TransferPlan.Part {
+            TransferPlan.Part(url: URL(string: url)!, range: range, name: name, transportStream: true)
+        }
+        let old = TransferPlan(kind: .hls, headers: [:], parts: [
+            part("https://example.invalid/seg0.ts", "parts/00000.ts"),
+            part("https://example.invalid/seg1.ts", "parts/00001.ts"),
+            part("https://example.invalid/seg2.ts", "parts/00002.ts"),
+        ])
+        for name in ["00000.ts", "00001.ts", "00002.ts"] {
+            try Data("segment".utf8).write(to: parts.appending(path: name), options: .atomic)
+        }
+        // Only the middle segment's address changed (a re-signed URL).
+        let renewed = TransferPlan(kind: .hls, headers: [:], parts: [
+            part("https://example.invalid/seg0.ts", "parts/00000.ts"),
+            part("https://example.invalid/seg1-new.ts", "parts/00001.ts"),
+            part("https://example.invalid/seg2.ts", "parts/00002.ts"),
+        ])
+        Transfer.pruneRenewedParts(renewed, old: old, in: directory)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: parts.appending(path: "00000.ts").path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: parts.appending(path: "00001.ts").path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: parts.appending(path: "00002.ts").path))
+    }
+
+    func testRenewPruneDropsRemovedSegments() throws {
+        let parts = directory.appending(path: "parts", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: parts, withIntermediateDirectories: true)
+        func part(_ url: String, _ name: String) -> TransferPlan.Part {
+            TransferPlan.Part(url: URL(string: url)!, range: nil, name: name, transportStream: true)
+        }
+        let old = TransferPlan(kind: .hls, headers: [:], parts: [
+            part("https://example.invalid/seg0.ts", "parts/00000.ts"),
+            part("https://example.invalid/seg1.ts", "parts/00001.ts"),
+            part("https://example.invalid/seg2.ts", "parts/00002.ts"),
+        ])
+        for name in ["00000.ts", "00001.ts", "00002.ts"] {
+            try Data("segment".utf8).write(to: parts.appending(path: name), options: .atomic)
+        }
+        // The new table is shorter: the third segment is gone.
+        let renewed = TransferPlan(kind: .hls, headers: [:], parts: [
+            part("https://example.invalid/seg0.ts", "parts/00000.ts"),
+            part("https://example.invalid/seg1.ts", "parts/00001.ts"),
+        ])
+        Transfer.pruneRenewedParts(renewed, old: old, in: directory)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: parts.appending(path: "00000.ts").path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: parts.appending(path: "00001.ts").path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: parts.appending(path: "00002.ts").path))
+    }
+
+    func testRenewPruneRefetchesChangedRangeAndKey() throws {
+        let parts = directory.appending(path: "parts", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: parts, withIntermediateDirectories: true)
+        let old = TransferPlan(kind: .hls, headers: [:], parts: [
+            TransferPlan.Part(url: URL(string: "https://example.invalid/seg0.ts")!, range: 0...999, name: "parts/00000.ts", transportStream: true),
+            TransferPlan.Part(url: URL(string: "https://example.invalid/key")!, range: nil, name: "parts/key-0.key", transportStream: false),
+            TransferPlan.Part(url: URL(string: "https://example.invalid/seg1.ts")!, range: nil, name: "parts/00001.ts", transportStream: true),
+        ])
+        for name in ["00000.ts", "key-0.key", "00001.ts"] {
+            try Data("segment".utf8).write(to: parts.appending(path: name), options: .atomic)
+        }
+        // Same segment URL but a different byte range, and a rotated key.
+        let renewed = TransferPlan(kind: .hls, headers: [:], parts: [
+            TransferPlan.Part(url: URL(string: "https://example.invalid/seg0.ts")!, range: 1000...1999, name: "parts/00000.ts", transportStream: true),
+            TransferPlan.Part(url: URL(string: "https://example.invalid/key2")!, range: nil, name: "parts/key-0.key", transportStream: false),
+            TransferPlan.Part(url: URL(string: "https://example.invalid/seg1.ts")!, range: nil, name: "parts/00001.ts", transportStream: true),
+        ])
+        Transfer.pruneRenewedParts(renewed, old: old, in: directory)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: parts.appending(path: "00000.ts").path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: parts.appending(path: "key-0.key").path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: parts.appending(path: "00001.ts").path))
+    }
+
+    func testRenewPruneHandlesLongerTable() throws {
+        let parts = directory.appending(path: "parts", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: parts, withIntermediateDirectories: true)
+        func part(_ url: String, _ name: String) -> TransferPlan.Part {
+            TransferPlan.Part(url: URL(string: url)!, range: nil, name: name, transportStream: true)
+        }
+        let old = TransferPlan(kind: .hls, headers: [:], parts: [
+            part("https://example.invalid/seg0.ts", "parts/00000.ts"),
+        ])
+        try Data("segment".utf8).write(to: parts.appending(path: "00000.ts"), options: .atomic)
+        let renewed = TransferPlan(kind: .hls, headers: [:], parts: [
+            part("https://example.invalid/seg0.ts", "parts/00000.ts"),
+            part("https://example.invalid/seg1.ts", "parts/00001.ts"),
+        ])
+        Transfer.pruneRenewedParts(renewed, old: old, in: directory)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: parts.appending(path: "00000.ts").path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: parts.appending(path: "00001.ts").path))
     }
 
     func testExpiredLinkIsNotRetriableSoRenewalIsTheOnlyWay() {

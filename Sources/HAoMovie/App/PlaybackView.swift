@@ -437,7 +437,7 @@ import IOKit.pwr_mgt
             } catch {
                 guard self.generation == active else { return }
                 self.liveRetrying = false
-                self.error = error.localizedDescription; self.loading = false
+                self.error = Self.userErrorMessage(error); self.loading = false
             }
         }
         return true
@@ -513,8 +513,7 @@ import IOKit.pwr_mgt
         let expired = refused || [401, 403, 404, 410].contains(transfer.httpStatus ?? 0)
         loading = false
         errorSymbol = expired ? "clock.badge.exclamationmark" : network ? "wifi.exclamationmark" : "play.slash.fill"
-        error = expired ? L10n.text("This episode's link may have expired. Open it again, or try another line.")
-            : failure?.localizedDescription ?? L10n.text("This media cannot be played. Try another channel or source.")
+        error = Self.userErrorMessage(failure, network: network, expired: expired)
     }
 
     /// The rung that got the stream playing, in the log: which one, and what the proxy repaired.
@@ -617,7 +616,7 @@ import IOKit.pwr_mgt
             guard let self, self.generation == active, !Task.isCancelled else { return }
             guard let fresh else {
                 if let failure { Diagnostics.shared.failure("player", "loopback relisten", failure) }
-                self.error = failure?.localizedDescription ?? L10n.text("Playback was interrupted."); self.loading = false; return
+                self.error = Self.userErrorMessage(failure); self.loading = false; return
             }
             if position.isFinite, position > 0 { self.pendingResume = position }
             if self.automatic == url { self.automatic = fresh }
@@ -1044,7 +1043,7 @@ import IOKit.pwr_mgt
                 catch {
                     guard self.generation == activeGeneration, !Task.isCancelled else { return }
                     Diagnostics.shared.failure("player", "live room=\(channel.url.absoluteString)", error)
-                    self.error = error.localizedDescription; self.loading = false; return
+                    self.error = Self.userErrorMessage(error); self.loading = false; return
                 }
             } else {
                 // A Huya stream a playlist reaches through an FLV relay plays as HLS.
@@ -1055,7 +1054,7 @@ import IOKit.pwr_mgt
             catch {
                 guard self.generation == activeGeneration, !Task.isCancelled else { return }
                 if self.tryNextLine(after: error) { return }
-                self.error = error.localizedDescription; self.loading = false; return
+                self.error = Self.userErrorMessage(error); self.loading = false; return
             }
             guard self.generation == activeGeneration, !Task.isCancelled else { return Self.stopAdapter(prepared) }
             #if os(macOS)
@@ -1203,7 +1202,6 @@ import IOKit.pwr_mgt
         }
         failureObserver = NotificationCenter.default.addObserver(forName: .AVPlayerItemFailedToPlayToEndTime, object: item, queue: .main) { [weak self, weak item] notification in
             let failure = notification.userInfo?[AVPlayerItemFailedToPlayToEndTimeErrorKey] as? Error
-            let message = failure?.localizedDescription
             Task { @MainActor [weak self] in
                 guard let self, self.generation == activeGeneration else { return }
                 if self.recoverLoopback(Self.urlErrorCode(failure), channel: channel, url: url, generation: activeGeneration) { return }
@@ -1211,7 +1209,7 @@ import IOKit.pwr_mgt
                 Diagnostics.shared.record(.error, "player", "interrupted host=\(self.transfer.host ?? channel.url.host() ?? "-") at=\(Int(self.player.currentTime().seconds.isFinite ? self.player.currentTime().seconds : -1))s \(failure.map(Self.describe) ?? "-") \(self.failureContext(channel, url: url, item: item))")
                 if self.retryLive(after: failure) { return }
                 if self.tryNextLine(after: failure) { return }
-                self.error = message ?? L10n.text("Playback was interrupted."); self.loading = false
+                self.error = Self.userErrorMessage(failure); self.loading = false
             }
         }
         endObserver = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: item, queue: .main) { [weak self] _ in
@@ -1857,6 +1855,19 @@ extension PlaybackSession {
             current = error.userInfo[NSUnderlyingErrorKey] as? NSError
         }
         return false
+    }
+
+    /// What the error screen says for a failure, in plain words. The system's text names error domains and codes
+    /// ("CoreMediaErrorDomain error -12939", "The operation couldn't be completed") that mean nothing to a viewer;
+    /// the technical detail stays in Diagnostics (`describe` / `failureContext`). Anything unmapped falls back to
+    /// the system's text, as before — a specific failure is still more useful than a generic one.
+    nonisolated static func userErrorMessage(_ failure: Error?, network: Bool = false, expired: Bool = false) -> String {
+        if expired { return L10n.text("This episode's link may have expired. Open it again, or try another line.") }
+        if network || networkFailure(failure) { return L10n.text("Check your connection and try again.") }
+        if unsupportedFormat(failure) || refusedFile(failure) {
+            return L10n.text("This file's format can't be played on this device. Try another line.")
+        }
+        return failure?.localizedDescription ?? L10n.text("This media cannot be played. Try another channel or source.")
     }
 }
 

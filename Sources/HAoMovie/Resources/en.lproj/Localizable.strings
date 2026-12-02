@@ -2431,3 +2431,10 @@
 "Couldn't load this list." = "Couldn't load this list.";
 "Recommended Sources" = "Recommended Sources";
 "Tap to import — no need to paste an address." = "Tap to import — no need to paste an address.";
+"This programme guide file is damaged." = "This programme guide file is damaged.";
+"This programme guide is too large." = "This programme guide is too large.";
+"This ZIP programme guide holds no XML file." = "This ZIP programme guide holds no XML file.";
+"Programmes" = "Programmes";
+"Search channels and programmes" = "Search channels and programmes";
+"Check your connection and try again." = "Check your connection and try again.";
+"This file's format can't be played on this device. Try another line." = "This file's format can't be played on this device. Try another line.";

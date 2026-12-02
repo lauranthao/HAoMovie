@@ -202,6 +202,11 @@ struct ChannelListView: View {
     private var filtered: [Channel] {
         channels.filter { (group == nil || $0.group == group) && (query.isEmpty || $0.name.localizedCaseInsensitiveContains(query)) }
     }
+    /// Programmes whose title matches the search, across the loaded guide. Empty without a guide, or without a query.
+    private var programmeResults: [(channel: Channel, programme: Programme)] {
+        guard !query.isEmpty else { return [] }
+        return guide?.search(query, in: channels) ?? []
+    }
     var body: some View {
         #if os(tvOS)
         TVChannelGuide(source: source, channels: channels, query: $query, group: $group,
@@ -235,7 +240,7 @@ struct ChannelListView: View {
                         busy: loading
                     ).padding(.vertical, 24).tvFocusSection()
                 }
-                if !waiting && error == nil && filtered.isEmpty {
+                if !waiting && error == nil && filtered.isEmpty && programmeResults.isEmpty {
                     EmptyResults(symbol: "magnifyingglass", title: L10n.text("No Matching Channels"))
                 }
                 if !filtered.isEmpty {
@@ -243,10 +248,16 @@ struct ChannelListView: View {
                         ForEach(filtered) { ChannelCard(channel: $0, play: watch) }
                     }
                 }
+                if !programmeResults.isEmpty {
+                    SectionHeader(title: L10n.text("Programmes"))
+                    ForEach(Array(programmeResults.enumerated()), id: \.offset) { _, result in
+                        ProgrammeSearchRow(channel: result.channel, programme: result.programme) { watch(result.channel) }
+                    }
+                }
             }.pageContainer()
         }
         .screenBackdrop()
-        .catalogSearchable(text: $query, prompt: L10n.text("Search channels")).screenTitle(source.name)
+        .catalogSearchable(text: $query, prompt: L10n.text("Search channels and programmes")).screenTitle(source.name)
         .toolbar {
             Button { editingGuide = true } label: { Image(systemName: "calendar") }.accessibilityLabel(L10n.text("Program Guide"))
             Button { Task { await load() } } label: { Image(systemName: "arrow.clockwise") }.disabled(loading).accessibilityLabel(L10n.text("Refresh"))
@@ -288,9 +299,16 @@ struct ChannelListView: View {
         guard !loading else { return }
         loading = true; error = nil
         defer { loading = false; if !Task.isCancelled { loaded = true } }
+        // L2: the last good list shows at once; the fetch below only refreshes it.
+        if channels.isEmpty, let cached = await LivePlaylistCache.shared.cached(for: source) {
+            channels = cached.channels; playlistGuide = cached.guide
+            if let group, !groups.contains(group) { self.group = nil }
+            applyGuide()
+        }
         do {
             let playlist = try await HTTPClient().playlist(source)
             channels = playlist.channels; playlistGuide = playlist.guide
+            await LivePlaylistCache.shared.save(channels, guide: playlist.guide, for: source)
             if let group, !groups.contains(group) { self.group = nil }
             applyGuide()
         }
@@ -300,6 +318,8 @@ struct ChannelListView: View {
             // A loopback playlist says which kind it is (`LoopbackPlaylist.label`), never its address.
             let route = LoopbackPlaylist.label(source.url).map { " " + $0 } ?? ""
             Diagnostics.shared.failure("live", "playlist host=\(source.url.host() ?? "-")\(route)", error)
+            // A failed refresh leaves a cached list on screen; only an empty list becomes an error.
+            guard channels.isEmpty else { return }
             self.error = error.localizedDescription
         }
     }
