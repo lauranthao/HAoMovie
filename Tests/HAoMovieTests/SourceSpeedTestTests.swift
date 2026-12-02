@@ -234,9 +234,9 @@ final class SourceSpeedTestTests: XCTestCase {
     }
 
     func testStoreTestCancelsInFlightProbe() async {
-        StubURLProtocol.handler = { _ in
+        StubURLProtocol.handler = { request in
             Thread.sleep(forTimeInterval: 2)
-            return (self.response(), Data(count: 1000))
+            return (HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!, Data(count: 1000))
         }
         let store = SpeedTestStore(file: nil)
         let probe = makeProbe()
